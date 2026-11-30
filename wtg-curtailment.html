@@ -170,6 +170,12 @@ tr.grp:first-child td { border-top: 0; }
 .top .lang { margin-left: auto; margin-block: 10px; }
 .top .lang button { padding: 6px 11px; font-weight: 600; letter-spacing: .04em; }
 h3.sub { font-size: 16px; margin: 6px 0 -4px; }
+table.rep th, table.rep td { border: 1px solid var(--line2); padding: 4px 8px; }
+table.rep th { position: static; text-transform: none; letter-spacing: .02em; text-align: center; vertical-align: middle; }
+table.rep td.mg { vertical-align: middle; }
+table.rep td.c { text-align: center; }
+table.rep tr.b0 td { background: var(--surface); }
+table.rep tr.b1 td { background: var(--surface2); }
 tr.sec td { background: var(--accent-soft); font-weight: 600; font-size: 13px; letter-spacing: .02em; padding: 8px 10px; }
 
 </style>
@@ -200,6 +206,7 @@ tr.sec td { background: var(--accent-soft); font-weight: 600; font-size: 13px; l
           </div>
           <p class="hint" data-i="x.dec.hint">Like the option "Dec. comma accepted" in the WAsP Turbine Editor, here for the pasted data. "Automatic" recognises comma and point by itself. The saved .wtg file always contains decimal points; WAsP shows them as commas or points according to the region setting of the computer.</p>
           <div class="msgs" id="curtMsg" aria-live="polite"></div>
+          <details class="box" id="prevBox" open hidden><summary data-i="k.prevSum">Table as read</summary><div class="inner"><p class="hint" data-i="k.prevHint">Rebuilt from the rules the tool read, in the layout of the report. Compare it with the report: each row is one rule, and merged cells show which rows belong together.</p><div class="tw"><table class="rep"><thead id="prevHead"></thead><tbody id="prevBody"></tbody></table></div></div></details>
           <div id="planBox" hidden>
             <h3 class="sub" data-i="k.planH">Planned turbines</h3>
             <p class="hint" data-i="k.planHint">Tick the turbines that are planned (new) in this project. All others count as existing and are not shut down in the worst case. Where an existing turbine is curtailed for a planned one, the planned turbine is curtailed instead in the worst case, with the same sector and speeds. Nothing ticked: all rules are used as one set of files.</p>
@@ -330,6 +337,8 @@ tr.sec td { background: var(--accent-soft); font-weight: 600; font-size: 13px; l
     'v.off': 'cut-off {a}–{b} m/s', 'v.red': 'reduced {mode} {a}–{b} m/s',
 
     'k.paste': 'Paste the curtailment table to begin.',
+    'k.pv.cur': 'Curtailed turbine', 'k.pv.prot': 'Protected turbine', 'k.pv.lim': 'Restrictions', 'k.pv.nr': 'No.', 'k.pv.lfd': 'No.',
+    'k.pv.id': 'Identifier', 'k.pv.cut': 'Cut-off', 'k.pv.mode': 'Operating mode', 'k.pv.line': 'Line {n} of the pasted text',
     'k.read': '{n} rules read: {p} curtailed/protected pairs, {c} curtailed turbines.',
     'k.modes': 'Reduced operating modes found: <strong>{m}</strong>. Add a table for each mode in step 2.',
     'k.allCut': 'All rules are cut-offs.',
@@ -423,6 +432,8 @@ tr.sec td { background: var(--accent-soft); font-weight: 600; font-size: 13px; l
     'k.h1': 'Abschaltungs-WTGs',
     'k.lede': 'Abschaltungstabelle aus einem Turbulenzgutachten einfügen. Für jedes Paar aus abgeschalteter und geschützter WEA entsteht je Windrichtungssektor eine .wtg-Datei, in der Leistung und ct im abgeschalteten Windgeschwindigkeitsbereich auf null (Abschaltung) oder auf einen reduzierten Betriebsmodus gesetzt sind.',
     'k.s1': 'Abschaltungstabelle',
+    'k.prevSum': 'Tabelle wie gelesen',
+    'k.prevHint': 'Aus den gelesenen Regeln im Aufbau des Gutachtens neu aufgebaut. Mit dem Gutachten vergleichen: Jede Zeile ist eine Regel, zusammengefasste Zellen zeigen, welche Zeilen zusammengehören.',
     'k.hint1': 'Die Tabelle mit ihren Spaltenumbrüchen aus dem Gutachten kopieren. Kopfzeilen werden übersprungen. Zeilen ohne abgeschaltete WEA am Anfang gehören zur geschützten WEA der Zeile darüber.',
     'k.ph': 'Nr.\tNr.\tBezeichnung\tNr.\tBezeichnung\tAbschaltung\tBetriebsmodus\tβ [°]\tγstart [°]\tγstop [°]\tvstart [m/s]\tvstop [m/s]\n1\t2\tWEA 2\t1\tWEA 1\tX\t-\t-\t316,1\t348,7\t4,8\t8\n...',
     'k.s2': 'Anlagentypen', 'k.perTurbine': 'Ein Typ je abgeschalteter WEA',
@@ -497,6 +508,8 @@ tr.sec td { background: var(--accent-soft); font-weight: 600; font-size: 13px; l
     'v.off': 'Abschaltung {a}–{b} m/s', 'v.red': 'reduziert {mode} {a}–{b} m/s',
 
     'k.paste': 'Zum Start die Abschaltungstabelle einfügen.',
+    'k.pv.cur': 'Beschränkte WEA', 'k.pv.prot': 'Zu schützende WEA', 'k.pv.lim': 'Beschränkungen', 'k.pv.nr': 'Nr.', 'k.pv.lfd': 'Lfd. Nr.',
+    'k.pv.id': 'Bezeichnung', 'k.pv.cut': 'Abschaltung', 'k.pv.mode': 'Betriebsmodus', 'k.pv.line': 'Zeile {n} des eingefügten Texts',
     'k.read': '{n} Regeln gelesen: {p} Paare aus abgeschalteter und geschützter WEA, {c} abgeschaltete WEA.',
     'k.modes': 'Reduzierte Betriebsmodi gefunden: <strong>{m}</strong>. In Schritt 2 für jeden Modus eine Tabelle hinzufügen.',
     'k.allCut': 'Alle Regeln sind Abschaltungen.',
@@ -878,7 +891,7 @@ tr.sec td { background: var(--accent-soft); font-weight: 600; font-size: 13px; l
   }
   function parseCurtailments(text) {
     var out = { rules: [], errors: [], ignored: [], modes: [] };
-    var lastP = null, lastGroup = '';
+    var lastP = null, lastGroup = '', blk = 0;
     text.replace(/\r/g, '').split('\n').forEach(function (raw, idx) {
       if (!raw.trim()) return;
       var cells = splitCells(raw);
@@ -893,8 +906,8 @@ tr.sec td { background: var(--accent-soft); font-weight: 600; font-size: 13px; l
       if (N < 9) { out.errors.push({ line: line, text: raw.trim(), msg: T('e.cuTooFew') }); return; }
       var cut = cells[N - 7], mode = cells[N - 6];
       var left = cells.slice(0, N - 7), group, c, p;
-      if (left.length === 5) { group = left[0]; c = { no: left[1], id: left[2] }; p = { no: left[3], id: left[4] }; lastP = p; lastGroup = group; }
-      else if (left.length === 4) { group = ''; c = { no: left[0], id: left[1] }; p = { no: left[2], id: left[3] }; lastP = p; lastGroup = group; }
+      if (left.length === 5) { group = left[0]; c = { no: left[1], id: left[2] }; p = { no: left[3], id: left[4] }; lastP = p; lastGroup = group; blk++; }
+      else if (left.length === 4) { group = ''; c = { no: left[0], id: left[1] }; p = { no: left[2], id: left[3] }; lastP = p; lastGroup = group; blk++; }
       else if (left.length === 2) {
         if (!lastP) { out.errors.push({ line: line, text: raw.trim(), msg: T('e.cuCont') }); return; }
         group = lastGroup; c = { no: left[0], id: left[1] }; p = lastP;
@@ -904,7 +917,8 @@ tr.sec td { background: var(--accent-soft); font-weight: 600; font-size: 13px; l
       if (cut.toUpperCase() === 'X') kind = 'off';
       else if (!dash.test(mode)) { kind = 'reduced'; modeName = mode; if (out.modes.indexOf(mode) < 0) out.modes.push(mode); }
       else { out.errors.push({ line: line, text: raw.trim(), msg: T('e.cuNone') }); return; }
-      out.rules.push({ line: line, group: group, c: c, p: p, kind: kind, mode: modeName, gs: gs, ge: ge, vs: vs, ve: ve });
+      out.rules.push({ line: line, group: group, blk: blk, c: c, p: p, kind: kind, mode: modeName, gs: gs, ge: ge, vs: vs, ve: ve,
+        beta: cells[N - 5], raw: { gs: tail[0], ge: tail[1], vs: tail[2], ve: tail[3] } });
     });
     return out;
   }
@@ -1131,7 +1145,7 @@ tr.sec td { background: var(--accent-soft); font-weight: 600; font-size: 13px; l
   var F = WTG.nf, esc = WTG.esc;
   var N = function (s) { return WTG.num(s, 'auto'); };
   var el = {};
-  ['planBox', 'planChips', 'planMsg', 'advBox', 'advList', 'perTurbine', 'curt', 'dec', 'curtMsg', 'ignBox', 'ignSum', 'ignPre', 'addType', 'types', 'assign', 'tol', 'overall', 'sumLine', 'warnMsg', 'dlAll', 'selName', 'chart', 'rows', 'cvP', 'cvC', 'example']
+  ['prevBox', 'prevHead', 'prevBody', 'planBox', 'planChips', 'planMsg', 'advBox', 'advList', 'perTurbine', 'curt', 'dec', 'curtMsg', 'ignBox', 'ignSum', 'ignPre', 'addType', 'types', 'assign', 'tol', 'overall', 'sumLine', 'warnMsg', 'dlAll', 'selName', 'chart', 'rows', 'cvP', 'cvC', 'example']
     .forEach(function (id) { el[id] = $(id); });
 
   var state = { rules: [], errors: [], ignored: [], modes: [], types: [], nextType: 1, assign: {}, short: {}, plan: {}, rev: {}, skipped: 0, sel: -1, kind: 'P', rows: [], warnings: [] };
@@ -1341,6 +1355,32 @@ tr.sec td { background: var(--accent-soft); font-weight: 600; font-size: 13px; l
     fixAssign(); renderAssign(); refresh();
   });
 
+  /* Preview of the parsed table in the report layout. Display only: built from state.rules, never changes them.
+     Rules from one numbered row and its follow-on rows form a block; the No. and the protected turbine are merged per block. */
+  function renderPreview(rules) {
+    el.prevBox.hidden = !rules.length;
+    if (!rules.length) { el.prevHead.innerHTML = ''; el.prevBody.innerHTML = ''; return; }
+    var d = function (s) { s = String(s == null ? '' : s).trim(); return s === '' ? '-' : s; };
+    el.prevHead.innerHTML =
+      '<tr><th rowspan="2">' + esc(L('k.pv.nr')) + '</th><th colspan="2">' + esc(L('k.pv.cur')) + '</th><th colspan="2">' + esc(L('k.pv.prot')) + '</th><th colspan="7">' + esc(L('k.pv.lim')) + '</th></tr>' +
+      '<tr><th>' + esc(L('k.pv.lfd')) + '</th><th>' + esc(L('k.pv.id')) + '</th><th>' + esc(L('k.pv.lfd')) + '</th><th>' + esc(L('k.pv.id')) + '</th><th>' + esc(L('k.pv.cut')) + '</th><th>' + esc(L('k.pv.mode')) +
+      '</th><th>β [°]</th><th>γ<sub>start</sub> [°]</th><th>γ<sub>stop</sub> [°]</th><th>v<sub>start</sub> [m/s]</th><th>v<sub>stop</sub> [m/s]</th></tr>';
+    var blocks = [];
+    rules.forEach(function (r) { var b = blocks[blocks.length - 1]; if (b && b[0].blk === r.blk) b.push(r); else blocks.push([r]); });
+    el.prevBody.innerHTML = blocks.map(function (b, bi) {
+      var n = b.length, rs = n > 1 ? ' rowspan="' + n + '"' : '';
+      return b.map(function (r, i) {
+        var h = '<tr class="b' + (bi % 2) + '" title="' + esc(L('k.pv.line', { n: r.line })) + '">';
+        if (i === 0) h += '<td class="n mg"' + rs + '>' + esc(d(r.group)) + '</td>';
+        h += '<td class="n">' + esc(d(r.c.no)) + '</td><td class="fname">' + esc(r.c.id) + '</td>';
+        if (i === 0) h += '<td class="n mg"' + rs + '>' + esc(d(r.p.no)) + '</td><td class="fname mg"' + rs + '>' + esc(r.p.id) + '</td>';
+        h += '<td class="c">' + (r.kind === 'off' ? 'X' : '-') + '</td><td class="c">' + esc(r.kind === 'reduced' ? r.mode : '-') + '</td><td class="c">' + esc(d(r.beta)) + '</td>' +
+          '<td class="n">' + esc(d(r.raw.gs)) + '</td><td class="n">' + esc(d(r.raw.ge)) + '</td><td class="n">' + esc(d(r.raw.vs)) + '</td><td class="n">' + esc(d(r.raw.ve)) + '</td></tr>';
+        return h;
+      }).join('');
+    }).join('');
+  }
+
   function readCurt() {
     var txt = el.curt.value, h = '';
     var r = WTG.parseCurtailments(txt), oldModes = state.modes.join('|');
@@ -1357,6 +1397,7 @@ tr.sec td { background: var(--accent-soft); font-weight: 600; font-size: 13px; l
       if (r.errors.length > 8) h += msgT('err', 'k.moreErr', { n: r.errors.length - 8 });
     }
     el.curtMsg.innerHTML = h;
+    renderPreview(r.rules);
     el.ignBox.hidden = !r.ignored.length;
     el.ignSum.textContent = LN('k.skipped', r.ignored.length);
     el.ignPre.textContent = r.ignored.join('\n');

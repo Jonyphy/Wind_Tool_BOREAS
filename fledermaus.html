@@ -168,6 +168,10 @@ table.grid input:focus{background:var(--surface2)}
 table.grid input.miss{background:var(--danger-bg);border-color:var(--danger)}
 .grid-tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px}
 .grid-tools input{width:70px}
+.cls-pane{margin-top:10px}
+.cls-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12px;color:var(--text-2);margin-bottom:6px}
+.cls-row input[type=number]{width:72px}.cls-row input[type=time]{width:110px}.cls-row select{width:auto}
+.cls-k{min-width:44px;font-weight:500;color:var(--text)}
 .nzbar{position:relative;height:8px;border-radius:4px;background:var(--surface2);min-width:120px;overflow:hidden}
 .nzbar i{position:absolute;top:0;bottom:0;background:var(--accent);opacity:.75;border-right:1px solid var(--surface)}
 .nzbar i.z0{background:var(--warn);opacity:.8}
@@ -205,6 +209,14 @@ table.grid input.miss{background:var(--danger-bg);border-color:var(--danger)}
       <div class="card-title"><svg viewBox="0 0 24 24"><path d="M4 4h16v4H4zM4 12h16v8H4z"/></svg><span data-i18n="card.method">Calculation method</span></div>
     </div>
     <div class="card-body">
+      <div class="field" style="margin:0 0 12px"><label class="label" data-i18n="label.scheme">What to calculate</label>
+        <div class="seg" role="radiogroup" aria-label="Scheme">
+          <label><input type="radio" name="scheme" value="classic"/><span data-i18n="seg.sClassic">Classic only</span></label>
+          <label><input type="radio" name="scheme" value="nz"/><span data-i18n="seg.sNz">Night windows (NZ) only</span></label>
+          <label><input type="radio" name="scheme" value="both" checked/><span data-i18n="seg.sBoth">NZ + classic (saving)</span></label>
+        </div>
+      </div>
+      <label class="label" data-i18n="label.method">Method</label>
       <div class="seg" role="radiogroup" aria-label="Method">
         <label><input type="radio" name="method" value="weibull" checked/><span data-i18n="seg.weibull">Weibull (sector stats)</span></label>
         <label><input type="radio" name="method" value="timeseries"/><span data-i18n="seg.ts">Time series</span></label>
@@ -265,7 +277,15 @@ table.grid input.miss{background:var(--danger-bg);border-color:var(--danger)}
         </select>
         <p class="hint" data-i18n="tz.hint">Must match the timestamps of your meteo data. Most German met-mast and SCADA exports use local time with summer time.</p>
       </div>
+      <div class="field" style="margin:14px 0 0"><label class="label" data-i18n="label.sunSrc">Sunrise / sunset source</label>
+        <select id="sunSrc" style="width:100%">
+          <option value="noaa" data-i18n="src.noaa">Astronomical calculation (NOAA) — offline, recommended</option>
+          <option value="om" data-i18n="src.om">Open-Meteo API — online, same service as the wind rose tool</option>
+        </select>
+        <p class="hint" data-i18n="src.hint">Sunrise and sunset follow from the Earth's orbit, so the NOAA calculation is accurate to about a minute anywhere. Open-Meteo serves the same values from its servers — useful as a cross-check.</p>
+      </div>
 
+      <div id="monthsWrap">
       <div class="sub" data-i18n="label.months">Bat-active months</div>
       <div class="chips" id="monthChips"></div>
       <div class="presets">
@@ -274,11 +294,54 @@ table.grid input.miss{background:var(--danger-bg);border-color:var(--danger)}
         <button type="button" class="btn btn-secondary btn-sm" data-preset="1-12" data-i18n="preset.all">All</button>
         <button type="button" class="btn btn-ghost btn-sm" data-preset="none" data-i18n="preset.none">None</button>
       </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Classic scheme -->
+  <div class="card" id="classicCard">
+    <div class="card-header">
+      <div class="card-title"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg><span data-i18n="card.classic">Classic scheme</span></div>
+    </div>
+    <div class="card-body">
+      <p class="hint" style="margin:0 0 10px" data-i18n="cls.hint">The turbine stops inside the period and the time window while the wind is below the threshold and the temperature is inside the range under Configuration.</p>
+      <div class="grid-3">
+        <div class="field" style="margin:0"><label class="label" data-i18n="label.clsFrom">Period from (DD.MM)</label><input type="text" id="clsFrom" value="01.04" placeholder="15.03" inputmode="decimal"/></div>
+        <div class="field" style="margin:0"><label class="label" data-i18n="label.clsTo">Period to (DD.MM)</label><input type="text" id="clsTo" value="31.10" placeholder="31.10" inputmode="decimal"/></div>
+        <div class="field" style="margin:0"><label class="label" data-i18n="label.clsThr">Stop below (m/s)</label><input type="number" id="classicThr" step="0.1" value="6.5"/></div>
+      </div>
+      <label class="label" style="margin-top:14px" data-i18n="label.clsWin">Time window</label>
+      <div class="seg" role="radiogroup" aria-label="Classic window">
+        <label><input type="radio" name="clsWin" value="sun" checked/><span data-i18n="seg.wSun">Sunset / sunrise</span></label>
+        <label><input type="radio" name="clsWin" value="fixed"/><span data-i18n="seg.wFixed">Fixed clock times</span></label>
+        <label><input type="radio" name="clsWin" value="month"/><span data-i18n="seg.wMonth">Per month (typed)</span></label>
+      </div>
+      <div id="clsSunPane" class="cls-pane">
+        <div class="cls-row"><span class="cls-k" data-i18n="cls.start">Start</span><input type="number" id="clsBefore" step="5" min="0" value="0"/><span data-i18n="cls.min">min</span>
+          <select id="clsBeforeDir"><option value="before" data-i18n="cls.before">before</option><option value="after" data-i18n="cls.after">after</option></select><span data-i18n="cls.sunset">sunset</span></div>
+        <div class="cls-row"><span class="cls-k" data-i18n="cls.end">End</span><input type="number" id="clsAfter" step="5" min="0" value="0"/><span data-i18n="cls.min">min</span>
+          <select id="clsAfterDir"><option value="after" data-i18n="cls.after">after</option><option value="before" data-i18n="cls.before">before</option></select><span data-i18n="cls.sunrise">sunrise</span></div>
+        <div class="presets">
+          <button type="button" class="btn btn-secondary btn-sm" data-cls="0,0" data-i18n="preset.cls0">Sunset → sunrise</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-cls="60,60" data-i18n="preset.cls60">1 h before sunset → 1 h after sunrise</button>
+        </div>
+        <p class="hint" data-i18n="cls.sunHint">Sunrise and sunset are calculated for every day at the site, with the source chosen under Site &amp; season.</p>
+      </div>
+      <div id="clsFixedPane" class="cls-pane" style="display:none">
+        <div class="cls-row"><span class="cls-k" data-i18n="label.fixFrom">From</span><input type="time" id="clsFixFrom" value="20:00"/><span class="cls-k" data-i18n="label.fixTo">To</span><input type="time" id="clsFixTo" value="06:00"/></div>
+        <p class="hint" data-i18n="cls.fixHint">Same clock times every day. A window past midnight (e.g. 20:00 → 06:00) is fine.</p>
+      </div>
+      <div id="clsMonthPane" class="cls-pane" style="display:none">
+        <p class="hint" style="margin:0 0 6px" data-i18n-html="hint.classic">Fixed night windows, single threshold. One line per month: <code>Month start end</code>.</p>
+        <textarea id="cfgClassic" rows="7" spellcheck="false"></textarea>
+      </div>
+      <div class="status" id="clsStatus"></div>
+      <div class="data-table-wrap" id="clsPreview" style="margin-top:8px"></div>
     </div>
   </div>
 
   <!-- Night windows -->
-  <div class="card">
+  <div class="card" id="nzCard">
     <div class="card-header">
       <div class="card-title"><svg viewBox="0 0 24 24"><path d="M17 18a5 5 0 0 0-10 0"/><line x1="12" y1="2" x2="12" y2="9"/><line x1="4.22" y1="10.22" x2="5.64" y2="11.64"/><line x1="1" y1="18" x2="3" y2="18"/><line x1="21" y1="18" x2="23" y2="18"/><line x1="18.36" y1="11.64" x2="19.78" y2="10.22"/><line x1="23" y1="22" x2="1" y2="22"/></svg><span data-i18n="card.nz">Night windows (Nachtzehntel)</span></div>
     </div>
@@ -289,13 +352,6 @@ table.grid input.miss{background:var(--danger-bg);border-color:var(--danger)}
       </div>
 
       <div id="nzAuto">
-        <div class="field" style="margin-top:12px"><label class="label" data-i18n="label.sunSrc">Sunrise / sunset source</label>
-          <select id="sunSrc" style="width:100%">
-            <option value="noaa" data-i18n="src.noaa">Astronomical calculation (NOAA) — offline, recommended</option>
-            <option value="om" data-i18n="src.om">Open-Meteo API — online, same service as the wind rose tool</option>
-          </select>
-          <p class="hint" data-i18n="src.hint">Sunrise and sunset follow from the Earth's orbit, so the NOAA calculation is accurate to about a minute anywhere. Open-Meteo serves the same values from its servers — useful as a cross-check.</p>
-        </div>
         <div class="grid-2">
           <div class="field"><label class="label" data-i18n="label.nightDef">Night runs from</label>
             <select id="nightDef" style="width:100%">
@@ -320,12 +376,6 @@ table.grid input.miss{background:var(--danger-bg);border-color:var(--danger)}
               </select>
             </div></div>
         </div>
-        <div class="field" style="margin:0"><label class="label" data-i18n="label.classicAuto">Classic scheme (reference)</label>
-          <div style="display:flex;flex-wrap:wrap;gap:14px">
-            <span class="inline-num"><input type="number" id="clsBefore" step="5" value="60"/><span data-i18n="classic.before">min before sunset</span></span>
-            <span class="inline-num"><input type="number" id="clsAfter" step="5" value="0"/><span data-i18n="classic.after">min after sunrise</span></span>
-          </div>
-        </div>
         <div style="margin-top:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <button class="btn btn-primary btn-sm" id="genBtn" type="button"><svg viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg><span data-i18n="btn.gen">Calculate night windows</span></button>
         </div>
@@ -336,16 +386,13 @@ table.grid input.miss{background:var(--danger-bg);border-color:var(--danger)}
       <div id="nzManual" style="display:none;margin-top:12px">
         <p class="hint" style="margin:0 0 6px" data-i18n-html="hint.nz">One line per window: <code>Month NZ start end</code> (HH:MM). NZ0 is generated automatically: it starts <span id="nz0FactorLbl">15</span>% of the night length before NZ1 start and ends at NZ1 start. Each month can have a different number of windows (NZ1&hellip;NZ8, NZ1&hellip;NZ12, etc.) &mdash; just be consistent with the thresholds below.</p>
         <textarea id="cfgNz" rows="9" spellcheck="false"></textarea>
-        <label class="label" style="margin-top:10px" data-i18n="cfg.classic">Classic scheme (reference)</label>
-        <p class="hint" style="margin:0 0 6px" data-i18n-html="hint.classic">Fixed night windows, single threshold. One line per month: <code>Month start end</code>.</p>
-        <textarea id="cfgClassic" rows="7" spellcheck="false"></textarea>
         <div class="field" style="margin:10px 0 0"><label class="label" data-i18n="label.nz0f">NZ0 pre-factor</label><input type="number" id="nz0Factor" step="0.01" value="0.15" style="width:120px"/></div>
       </div>
     </div>
   </div>
 
   <!-- Thresholds -->
-  <div class="card">
+  <div class="card" id="thrCard">
     <div class="card-header">
       <div class="card-title"><svg viewBox="0 0 24 24"><path d="M9.6 4.6A2 2 0 1 1 11 8H2m10.6 11.4A2 2 0 1 0 14 16H2m15.7-8.7A2.5 2.5 0 1 1 19.5 12H2"/></svg><span data-i18n="cfg.thr">Wind speed thresholds (m/s)</span></div>
       <button class="btn btn-ghost btn-sm" id="thrDefault" type="button" data-i18n="btn.thrDefault">Load standard values</button>
@@ -358,7 +405,6 @@ table.grid input.miss{background:var(--danger-bg);border-color:var(--danger)}
         <button class="btn btn-secondary btn-sm" id="thrFillEmpty" type="button" data-i18n="btn.fillEmpty">Fill empty cells</button>
         <button class="btn btn-ghost btn-sm" id="thrFillAll" type="button" data-i18n="btn.fillAll">Set all</button>
       </div>
-      <div class="field" style="margin:12px 0 0"><label class="label" data-i18n="label.classicThr">Classic threshold (m/s)</label><input type="number" id="classicThr" step="0.1" value="6.5" style="width:120px"/></div>
     </div>
   </div>
 
@@ -414,11 +460,11 @@ table.grid input.miss{background:var(--danger-bg);border-color:var(--danger)}
       <button class="btn btn-ghost btn-sm" id="fillFromCsv" data-i18n-title="title.fillCsv" title="Fill with hours computed from the parsed CSV"><span data-i18n="btn.fillCsv">Fill from CSV</span></button>
     </div>
     <div class="card-body">
-      <div class="field"><label class="label" data-i18n="label.manualGrid">Active hours per window (h/a) — type or paste from Excel</label>
+      <div class="field" id="manualNzField"><label class="label" data-i18n="label.manualGrid">Active hours per window (h/a) — type or paste from Excel</label>
         <div class="data-table-wrap"><table class="grid" id="hoursGrid"></table></div>
         <textarea id="manualHours" rows="8" spellcheck="false" style="display:none"></textarea>
       </div>
-      <div class="field" style="margin:0"><label class="label" data-i18n="label.manualClassic">Classic scheme active hours (h/a)</label><input type="number" id="manualClassicHours" step="0.1" placeholder="e.g. 1450"/></div>
+      <div class="field" style="margin:0" id="manualClsField"><label class="label" data-i18n="label.manualClassic">Classic scheme active hours (h/a)</label><input type="number" id="manualClassicHours" step="0.1" placeholder="e.g. 1450"/></div>
     </div>
   </div>
 
@@ -567,6 +613,22 @@ document.getElementById('themeBtn').addEventListener('click',()=>{
 // ============================================================
 const I18N={
 en:{
+'label.scheme':'What to calculate','seg.sClassic':'Classic only','seg.sNz':'Night windows (NZ) only','seg.sBoth':'NZ + classic (saving)','label.method':'Method',
+'card.classic':'Classic scheme',
+'cls.hint':'The turbine stops inside the period and the time window while the wind is below the threshold and the temperature is inside the range under Configuration.',
+'label.clsFrom':'Period from (DD.MM)','label.clsTo':'Period to (DD.MM)','label.clsThr':'Stop below (m/s)','label.clsWin':'Time window',
+'seg.wSun':'Sunset / sunrise','seg.wFixed':'Fixed clock times','seg.wMonth':'Per month (typed)',
+'cls.start':'Start','cls.end':'End','cls.min':'min','cls.before':'before','cls.after':'after','cls.sunset':'sunset','cls.sunrise':'sunrise',
+'preset.cls0':'Sunset → sunrise','preset.cls60':'1 h before sunset → 1 h after sunrise',
+'cls.sunHint':'Sunrise and sunset are calculated for every day at the site, with the source chosen under Site & season.',
+'label.fixFrom':'From','label.fixTo':'To','cls.fixHint':'Same clock times every day. A window past midnight (e.g. 20:00 → 06:00) is fine.',
+'cls.pvFirst':'First day','cls.pvLast':'Last day','cls.pvDays':'Days',
+'m.clsDate':'Classic period: "{v}" is not a date. Use DD.MM, e.g. 15.03.',
+'m.clsThr':'Enter the wind speed below which the classic scheme stops the turbine.',
+'m.clsSum':'{d} days per year, {a} to {b}.','m.clsFixed':' Every day {w}.',
+'m.clsOm':' Preview uses the NOAA calculation; Open-Meteo times are fetched when you calculate.',
+'m.clsMonthMissing':' No window typed for: {l}.',
+'m.noDay':'Parse the meteo data again: the classic scheme needs the date of each time step.',
 'nav.tools':'Tools',
 'logo.sub':'Curtailment Loss',
 'btn.help':'Help',
@@ -729,6 +791,22 @@ en:{
 'm.classicBadLine':'Classic windows: bad line "{l}"'
 },
 de:{
+'label.scheme':'Was berechnen','seg.sClassic':'Nur klassisch','seg.sNz':'Nur Nachtzehntel (NZ)','seg.sBoth':'NZ + klassisch (Einsparung)','label.method':'Methode',
+'card.classic':'Klassisches Schema',
+'cls.hint':'Die WEA wird im Zeitraum und im Zeitfenster abgeschaltet, solange der Wind unter dem Schwellenwert und die Temperatur im Bereich unter Konfiguration liegt.',
+'label.clsFrom':'Zeitraum von (TT.MM)','label.clsTo':'Zeitraum bis (TT.MM)','label.clsThr':'Abschaltung unter (m/s)','label.clsWin':'Zeitfenster',
+'seg.wSun':'Sonnenuntergang / -aufgang','seg.wFixed':'Feste Uhrzeiten','seg.wMonth':'Je Monat (eingeben)',
+'cls.start':'Beginn','cls.end':'Ende','cls.min':'min','cls.before':'vor','cls.after':'nach','cls.sunset':'Sonnenuntergang','cls.sunrise':'Sonnenaufgang',
+'preset.cls0':'Sonnenuntergang → Sonnenaufgang','preset.cls60':'1 h vor Sonnenuntergang → 1 h nach Sonnenaufgang',
+'cls.sunHint':'Sonnenauf- und -untergang werden für jeden Tag am Standort berechnet, mit der Quelle unter Standort & Saison.',
+'label.fixFrom':'Von','label.fixTo':'Bis','cls.fixHint':'Jeden Tag dieselben Uhrzeiten. Ein Fenster über Mitternacht (z. B. 20:00 → 06:00) ist möglich.',
+'cls.pvFirst':'Erster Tag','cls.pvLast':'Letzter Tag','cls.pvDays':'Tage',
+'m.clsDate':'Klassischer Zeitraum: „{v}“ ist kein Datum. TT.MM verwenden, z. B. 15.03.',
+'m.clsThr':'Windgeschwindigkeit eingeben, unter der das klassische Schema die WEA abschaltet.',
+'m.clsSum':'{d} Tage pro Jahr, {a} bis {b}.','m.clsFixed':' Jeden Tag {w}.',
+'m.clsOm':' Die Vorschau nutzt die NOAA-Berechnung; die Open-Meteo-Zeiten werden beim Berechnen abgerufen.',
+'m.clsMonthMissing':' Kein Fenster eingegeben für: {l}.',
+'m.noDay':'Meteodaten neu einlesen: Das klassische Schema braucht das Datum jedes Zeitschritts.',
 'nav.tools':'Werkzeuge',
 'logo.sub':'Abschaltverluste',
 'btn.help':'Hilfe',
@@ -955,6 +1033,8 @@ const R={
   cMonth:'Monat',cNz:'NZ',cWindow:'Fenster',cThr:'Schwelle m/s',
   totalW:'Gesamtverlust NZ · Weibull ({n} WEA)',
   totalTS:'Gesamtverlust NZ · Zeitreihe ({n} WEA)',
+  totalWc:'Gesamtverlust klassisch · Weibull ({n} WEA)',
+  totalTSc:'Gesamtverlust klassisch · Zeitreihe ({n} WEA)',
   meteo:'Meteo: ',
   manualHours:' · Weibull-Stunden: manuell',
   dateUsed:' · Verwendetes Datumsformat: ',
@@ -1272,12 +1352,11 @@ function parseThrConfig(scope){
   return out;
 }
 function parseClassicConfig(){
-  const scope=parseMonthsScope();
   const out={};
   for(const l of $('cfgClassic').value.split('\n').map(x=>x.trim()).filter(Boolean)){
     const p=l.split(/[\s;,\t]+/);
     if(p.length<3)throw t('m.classicBadLine',{l});
-    const{num:monthNum}=resolveMonth(p[0],scope.nums);
+    const{num:monthNum}=resolveMonth(p[0],null);
     out[monthNum]={s:toMin(p[1]),e:toMin(p[2])};
   }
   return out;
@@ -1354,11 +1433,11 @@ function detectDateFormat(lines,sep,iDt,sampleSize){
 function parseTs(s,fmtCode){
   if(/^\d{4}-\d{1,2}-\d{1,2}[T ]/.test(s)){
     const m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})[T ](\d{1,2}):(\d{2})/);
-    if(m)return{y:+m[1],mo:+m[2],min:(+m[4])*60+(+m[5])};
+    if(m)return{y:+m[1],mo:+m[2],day:+m[3],min:(+m[4])*60+(+m[5])};
     return null;
   }
   const r=parseTsRaw(s,fmtCode);
-  return r?{y:r.y,mo:r.mo,min:r.min}:null;
+  return r?{y:r.y,mo:r.mo,day:r.day,min:r.min}:null;
 }
 
 $('parseBtn').addEventListener('click',()=>{
@@ -1378,7 +1457,7 @@ $('parseBtn').addEventListener('click',()=>{
     else detectNote=t('m.detAmbig');
   }
 
-  const month=new Int8Array(n),minute=new Int16Array(n),T=new Float32Array(n);
+  const month=new Int8Array(n),day=new Int8Array(n),year=new Int16Array(n),minute=new Int16Array(n),T=new Float32Array(n);
   const V=iV>=0?new Float32Array(n):null;
   const years=new Set();
   let k=0,row=0,badMonth=0;
@@ -1395,12 +1474,12 @@ $('parseBtn').addEventListener('click',()=>{
       const tv=num(p[iT]);if(isNaN(tv))continue;
       let v=NaN;
       if(V){v=num(p[iV]);if(isNaN(v))continue;}
-      month[k]=ts.mo;minute[k]=ts.min;T[k]=tv;if(V)V[k]=v;
+      month[k]=ts.mo;day[k]=ts.day;year[k]=ts.y;minute[k]=ts.min;T[k]=tv;if(V)V[k]=v;
       years.add(ts.y);k++;
     }
     if(row<n){setStatus($('meteoStatus'),'info',t('m.parsingPct',{pct:Math.round(row/n*100)}));setTimeout(chunk,0);return;}
     if(k===0){setStatus($('meteoStatus'),'err',t('m.noRows'));return;}
-    METEO={month:month.subarray(0,k),minute:minute.subarray(0,k),T:T.subarray(0,k),
+    METEO={month:month.subarray(0,k),day:day.subarray(0,k),year:year.subarray(0,k),minute:minute.subarray(0,k),T:T.subarray(0,k),
       V:V?V.subarray(0,k):null,years:years.size,dtH:(+$('timestep').value)/60,n:k,name:RAW.name,dateFmt:fmtCode};
     setBadge('badge.rows',{k,y:years.size});
     const badNote=badMonth>0?t('m.badMonth',{n:badMonth.toLocaleString(LANG==='de'?'de-DE':'en-US')}):'';
@@ -1412,17 +1491,108 @@ $('parseBtn').addEventListener('click',()=>{
   chunk();
 });
 
+// ============================================================
+// CLASSIC SCHEME — period (day level) x daily time window
+// ============================================================
+// A time step counts when its own date is inside the period and its clock time is inside that
+// date's window: evening part from the window start, morning part up to the window end (as on site).
+function scheme(){return document.querySelector('input[name=scheme]:checked').value;}
+function clsWinMode(){return document.querySelector('input[name=clsWin]:checked').value;}
+function parseDM(v){
+  const m=String(v||'').trim().match(/^(\d{1,2})\s*[.\/-]\s*(\d{1,2})\.?$/);if(!m)return null;
+  const d=+m[1],mo=+m[2];
+  if(mo<1||mo>12||d<1||d>new Date(Date.UTC(2024,mo,0)).getUTCDate())return null;
+  return mo*32+d;
+}
+function dmStr(k){return String(k%32).padStart(2,'0')+'.'+String(Math.floor(k/32)).padStart(2,'0');}
+function norm1440(x){return((Math.round(x)%1440)+1440)%1440;}
+// om: Open-Meteo days (or null). Returns {active(y,m,d,min), win(y,m,d)->[S,E]|null, keys, missing}
+function classicModel(om){
+  const from=parseDM($('clsFrom').value),to=parseDM($('clsTo').value);
+  if(from===null)throw t('m.clsDate',{v:$('clsFrom').value});
+  if(to===null)throw t('m.clsDate',{v:$('clsTo').value});
+  const inP=new Uint8Array(13*32),keys=[];
+  for(let m=1;m<=12;m++){const nd=new Date(Date.UTC(2024,m,0)).getUTCDate();
+    for(let d=1;d<=nd;d++){const k=m*32+d;if(from<=to?(k>=from&&k<=to):(k>=from||k<=to)){inP[k]=1;keys.push(k);}}}
+  if(from>to)keys.sort((a,b)=>(a<from?a+512:a)-(b<from?b+512:b));
+  const mode=clsWinMode(),tz=$('tz').value;
+  let fixedTbl=null,missing=[];const cache=new Map();
+  if(mode==='fixed'){
+    const a=$('clsFixFrom').value||'20:00',b=$('clsFixTo').value||'06:00';
+    fixedTbl={S:new Int16Array(416).fill(toMin(a)),E:new Int16Array(416).fill(toMin(b))};
+  }else if(mode==='month'){
+    const cw=parseClassicConfig();fixedTbl={S:new Int16Array(416),E:new Int16Array(416)};
+    const seen=new Set();
+    for(const k of keys){const m=k>>5,w=cw[m];if(w){fixedTbl.S[k]=w.s;fixedTbl.E[k]=w.e;}else seen.add(m);}
+    missing=[...seen].sort((a,b)=>a-b);
+  }
+  const sgn=(id,dir,pos)=>(num($(id).value)||0)*($(dir).value===pos?1:-1);
+  const before=sgn('clsBefore','clsBeforeDir','before'),after=sgn('clsAfter','clsAfterDir','after');
+  const omMap=new Map();
+  if(om)for(const x of om.days)if(isFinite(x.set)&&isFinite(x.rise))omMap.set(x.y*512+x.m*32+x.d,x);
+  function sunTbl(y){
+    let tb=cache.get(y);if(tb)return tb;
+    tb={S:new Int16Array(416),E:new Int16Array(416)};
+    for(const k of keys){
+      const m=k>>5,d=k&31;
+      if(m===2&&d===29&&new Date(Date.UTC(y,1,29)).getUTCMonth()!==1)continue;
+      let set,rise;const o=omMap.get(y*512+k);
+      if(o){set=o.set;rise=o.rise;}
+      else{
+        const s=sunEventUTC(false,y,m,d,SITE.lat,SITE.lon,90.833),r=sunEventUTC(true,y,m,d,SITE.lat,SITE.lon,90.833);
+        if(isNaN(s)||isNaN(r))continue;
+        set=localMinOfDay(Date.UTC(y,m-1,d)+s*60000,tz);rise=localMinOfDay(Date.UTC(y,m-1,d)+r*60000,tz);
+      }
+      tb.S[k]=norm1440(set-before);tb.E[k]=norm1440(rise+after);
+    }
+    cache.set(y,tb);return tb;
+  }
+  const tbl=y=>fixedTbl||sunTbl(y);
+  return{mode,keys,missing,from,to,
+    active(y,m,d,min){const k=m*32+d;if(!inP[k])return false;const tb=tbl(y);return inIv(min,tb.S[k],tb.E[k]);},
+    win(y,m,d){const k=m*32+d,tb=tbl(y);return tb.S[k]===tb.E[k]?null:[tb.S[k],tb.E[k]];}};
+}
+async function buildClassic(){
+  let om=null;
+  if(clsWinMode()==='sun'&&$('sunSrc').value==='om'){const[y0,y1]=yearRange();om=await fetchSunOM(SITE.lat,SITE.lon,y0,y1,$('tz').value);}
+  return classicModel(om);
+}
+function renderClassicPreview(){
+  const st=$('clsStatus'),el=$('clsPreview');el.innerHTML='';
+  if(scheme()==='nz'){st.className='status';return;}
+  let M;
+  try{
+    const[y0,y1]=yearRange();
+    const key=[SITE.lat.toFixed(3),SITE.lon.toFixed(3),y0,y1,$('tz').value].join('|');
+    M=classicModel($('sunSrc').value==='om'&&OM_SUN&&OM_SUN.key===key?OM_SUN:null);
+    let msg=t('m.clsSum',{d:M.keys.length,a:dmStr(M.keys[0]),b:dmStr(M.keys[M.keys.length-1])});
+    if(M.mode==='fixed')msg+=t('m.clsFixed',{w:($('clsFixFrom').value||'20:00')+'–'+($('clsFixTo').value||'06:00')});
+    if(M.mode==='month'&&M.missing.length)msg+=t('m.clsMonthMissing',{l:M.missing.map(monthShort).join(', ')});
+    if(M.mode==='sun'&&$('sunSrc').value==='om'&&!(OM_SUN&&OM_SUN.key===key))msg+=t('m.clsOm');
+    setStatus(st,M.mode==='month'&&M.missing.length?'warn':'ok',msg);
+    if(M.mode==='fixed')return;
+    const y=y1,byM={};
+    for(const k of M.keys){(byM[k>>5]=byM[k>>5]||[]).push(k);}
+    const w=k=>{const x=M.win(y,k>>5,k&31);return x?`${dmStr(k)}: ${minToStr(x[0])}–${minToStr(x[1])}`:'—';};
+    let h=`<table class="data-table"><thead><tr><th>${t('pv.month')}</th><th>${t('cls.pvDays')}</th><th>${t('cls.pvFirst')} (${y})</th><th>${t('cls.pvLast')} (${y})</th></tr></thead><tbody>`;
+    const order=[];for(const k of M.keys){const m=k>>5;if(!order.includes(m))order.push(m);}
+    for(const m of order){const ks=byM[m];h+=`<tr><td>${monthShort(m)}</td><td>${ks.length}</td><td>${w(ks[0])}</td><td>${w(ks[ks.length-1])}</td></tr>`;}
+    el.innerHTML=h+'</tbody></table>';
+  }catch(e){setStatus(st,'err',String(e));}
+}
+
 // hours accumulation from meteo (per NZ row + classic)
 function hoursFromMeteo(nzRows,classicWin,tmin,tmax){
   if(!METEO)throw t('m.noMeteo');
-  const{month,minute,T,dtH,years,n}=METEO;
+  if(classicWin&&!METEO.day)throw t('m.noDay');
+  const{month,day,year,minute,T,dtH,years,n}=METEO;
   const byMonth={};
   nzRows.forEach((r,i)=>{(byMonth[r.monthNum]=byMonth[r.monthNum]||[]).push({i,s:toMin(r.start),e:toMin(r.end)});});
   const acc=new Float64Array(nzRows.length);let cls=0;
   for(let j=0;j<n;j++){
     const tv=T[j];if(tv<tmin||tv>tmax)continue;
     const mo=month[j],mi=minute[j];
-    const cw=classicWin[mo];if(cw&&inIv(mi,cw.s,cw.e))cls+=dtH;
+    if(classicWin&&classicWin.active(year[j],mo,day[j],mi))cls+=dtH;
     const list=byMonth[mo];if(!list)continue;
     for(const w of list){if(inIv(mi,w.s,w.e)){acc[w.i]+=dtH;break;}}
   }
@@ -1433,7 +1603,8 @@ function hoursFromMeteo(nzRows,classicWin,tmin,tmax){
 function timeseriesLosses(nzRows,classicWin,tmin,tmax,clsThr,curve,scale){
   if(!METEO)throw t('m.tsNoMeteo');
   if(!METEO.V)throw t('m.tsNoWind');
-  const{month,minute,T,V,dtH,years,n}=METEO;
+  if(classicWin&&!METEO.day)throw t('m.noDay');
+  const{month,day,year,minute,T,V,dtH,years,n}=METEO;
   const byMonth={};
   nzRows.forEach((r,i)=>{(byMonth[r.monthNum]=byMonth[r.monthNum]||[]).push({i,s:toMin(r.start),e:toMin(r.end),thr:r.thr});});
   const eAcc=new Float64Array(nzRows.length),hAcc=new Float64Array(nzRows.length);
@@ -1443,8 +1614,7 @@ function timeseriesLosses(nzRows,classicWin,tmin,tmax,clsThr,curve,scale){
     aepE+=interpCurve(curve,v)*dtH;
     const tv=T[j];if(tv<tmin||tv>tmax)continue;
     const mo=month[j],mi=minute[j];
-    const cw=classicWin[mo];
-    if(cw&&inIv(mi,cw.s,cw.e)){clsH+=dtH;if(v<clsThr)clsE+=interpCurve(curve,v)*dtH;}
+    if(classicWin&&classicWin.active(year[j],mo,day[j],mi)){clsH+=dtH;if(v<clsThr)clsE+=interpCurve(curve,v)*dtH;}
     const list=byMonth[mo];if(!list)continue;
     for(const w of list){
       if(inIv(mi,w.s,w.e)){hAcc[w.i]+=dtH;if(v<w.thr)eAcc[w.i]+=interpCurve(curve,v)*dtH;break;}
@@ -1488,14 +1658,15 @@ function parseManualHours(nzRows){
   return{nzHours,classicHours:isNaN(ch)?0:ch};
 }
 
-$('fillFromCsv').addEventListener('click',()=>{
+$('fillFromCsv').addEventListener('click',async()=>{
   try{
-    const nzRows=parseNzConfig();
-    const cls=parseClassicConfig();
+    const sc=scheme();
+    const nzRows=sc!=='classic'?parseNzConfig():[];
+    const cls=sc!=='nz'?await buildClassic():null;
     const r=hoursFromMeteo(nzRows,cls,num($('tempMin').value),num($('tempMax').value));
-    $('manualHours').value=nzRows.map((row,i)=>`${row.month} ${row.nz} ${r.nzHours[i].toFixed(2)}`).join('\n');
-    $('manualClassicHours').value=r.classicHours.toFixed(2);
-    HRS_STORE=parseStoreFromHoursText($('manualHours').value);renderGrids();
+    if(sc!=='classic'){$('manualHours').value=nzRows.map((row,i)=>`${row.month} ${row.nz} ${r.nzHours[i].toFixed(2)}`).join('\n');
+      HRS_STORE=parseStoreFromHoursText($('manualHours').value);renderGrids();}
+    if(sc!=='nz')$('manualClassicHours').value=r.classicHours.toFixed(2);
     saveState();
   }catch(err){setStatus($('calcStatus'),'err',String(err));}
 });
@@ -1570,24 +1741,27 @@ function parseCurve(text,name){
 // CALCULATE
 // ============================================================
 let RESULTS=null;
-$('calcBtn').addEventListener('click',()=>{
+$('calcBtn').addEventListener('click',async()=>{
   const st=$('calcStatus');st.className='status';
   try{
     captureWts();
     if(!wts.length)throw t('m.addWt');
     const method=document.querySelector('input[name=method]:checked').value;
     const hoursSrc=document.querySelector('input[name=hoursSrc]:checked').value;
-    const nzRows=parseNzConfig();
-    const classicWin=parseClassicConfig();
+    const sc=scheme(),hasN=sc!=='classic',hasC=sc!=='nz';
+    const nzRows=hasN?parseNzConfig():[];
     const tmin=num($('tempMin').value),tmax=num($('tempMax').value);
     const clsThr=num($('classicThr').value);
+    if(hasC&&isNaN(clsThr))throw t('m.clsThr');
+    const needCls=hasC&&!(method==='weibull'&&hoursSrc==='manual');
+    const classicWin=needCls?await buildClassic():null;
     const needW=(method==='weibull'||method==='both');
     const needTS=(method==='timeseries'||method==='both');
 
     let wHours=null;
     if(needW)wHours=(hoursSrc==='manual')?parseManualHours(nzRows):hoursFromMeteo(nzRows,classicWin,tmin,tmax);
 
-    const out={method,nzRows,turbines:[],hoursSrc,
+    const out={method,scheme:sc,nzRows,turbines:[],hoursSrc,
       meteoInfo:METEO?`${METEO.name} \u00b7 ${METEO.n.toLocaleString(LANG==='de'?'de-DE':'en-US')} Zeilen \u00b7 ${METEO.years} Jahre`:null};
 
     for(const w of wts){
@@ -1607,7 +1781,7 @@ $('calcBtn').addEventListener('click',()=>{
         const rows=nzRows.map((r,i)=>({...r,hours:wHours.nzHours[i],
           ekw:thrMap[r.thr],loss:wHours.nzHours[i]*thrMap[r.thr]/1000}));
         const nzLoss=rows.reduce((a,r)=>a+r.loss,0);
-        const clsKw=expectedBelow(sectors,clsThr,grid,pw);
+        const clsKw=hasC?expectedBelow(sectors,clsThr,grid,pw):0;
         const clsLoss=clsKw*wHours.classicHours/1000;
         T.methods.weibull={rows,nzLoss,nzPct:nzLoss/fullAep*100,
           classicHours:wHours.classicHours,classicLoss:clsLoss,classicPct:clsLoss/fullAep*100,
@@ -1658,13 +1832,20 @@ function renderResults(out){
       methods.forEach(m=>{h+=`<td>${fmt(T.methods[m][key]*(scale||1),d)}</td>`;});
       h+=`<td style="text-align:left;color:var(--text-3)">${unit}</td></tr>`;
     };
-    row(R.rClassicHours,'classicHours',1,R.uH);
-    row(R.rClassicLoss,'classicLoss',0,R.uKwh,false,1000);
-    row(R.rClassicLoss,'classicPct',2,R.uPct);
-    row(R.rNzLoss,'nzLoss',0,R.uKwh,true,1000);
-    row(R.rNzLoss,'nzPct',2,R.uPct,true);
-    row(R.rSaving,'saving',0,R.uKwh,false,1000);
-    row(R.rSaving,'savingPP',2,R.uPp);
+    const sc=out.scheme||'both';
+    if(sc!=='nz'){
+      row(R.rClassicHours,'classicHours',1,R.uH);
+      row(R.rClassicLoss,'classicLoss',0,R.uKwh,sc==='classic',1000);
+      row(R.rClassicLoss,'classicPct',2,R.uPct,sc==='classic');
+    }
+    if(sc!=='classic'){
+      row(R.rNzLoss,'nzLoss',0,R.uKwh,true,1000);
+      row(R.rNzLoss,'nzPct',2,R.uPct,true);
+    }
+    if(sc==='both'){
+      row(R.rSaving,'saving',0,R.uKwh,false,1000);
+      row(R.rSaving,'savingPP',2,R.uPp);
+    }
     if(methods.includes('timeseries')&&T.methods.timeseries.tsAep)
       h+=`<tr><td>${R.rTsAep}</td>${methods.map(m=>`<td>${m==='timeseries'?fmt(T.methods.timeseries.tsAep*1000,0):'\u2014'}</td>`).join('')}<td style="text-align:left;color:var(--text-3)">${R.uKwh}</td></tr>`;
     h+=`</tbody></table>`;
@@ -1681,18 +1862,19 @@ function renderResults(out){
       mh+=`</tr>`;
     });
     mh+=`</tbody></table></div></div>`;
-    det.innerHTML=mh;wrap.appendChild(det);
+    det.innerHTML=mh;if(out.scheme!=='classic')wrap.appendChild(det);
     body.appendChild(wrap);
 
-    if(T.methods.weibull)totalW+=T.methods.weibull.nzLoss;
-    if(T.methods.timeseries)totalTS+=T.methods.timeseries.nzLoss;
+    const tk=out.scheme==='classic'?'classicLoss':'nzLoss';
+    if(T.methods.weibull)totalW+=T.methods.weibull[tk];
+    if(T.methods.timeseries)totalTS+=T.methods.timeseries[tk];
   });
 
   // totals
   const tb=document.createElement('div');tb.className='totals-bar';tb.style.marginTop='4px';
   let th='';
-  if(methods.includes('weibull'))th+=`<div class="totals-item"><span class="val">${fmt(totalW*1000,0)} <span style="font-size:12px;font-weight:400">kWh/a</span></span><span class="lbl">${rfmt(R.totalW,{n:out.turbines.length})}</span></div>`;
-  if(methods.includes('timeseries'))th+=`<div class="totals-item"><span class="val">${fmt(totalTS*1000,0)} <span style="font-size:12px;font-weight:400">kWh/a</span></span><span class="lbl">${rfmt(R.totalTS,{n:out.turbines.length})}</span></div>`;
+  if(methods.includes('weibull'))th+=`<div class="totals-item"><span class="val">${fmt(totalW*1000,0)} <span style="font-size:12px;font-weight:400">kWh/a</span></span><span class="lbl">${rfmt(out.scheme==='classic'?R.totalWc:R.totalW,{n:out.turbines.length})}</span></div>`;
+  if(methods.includes('timeseries'))th+=`<div class="totals-item"><span class="val">${fmt(totalTS*1000,0)} <span style="font-size:12px;font-weight:400">kWh/a</span></span><span class="lbl">${rfmt(out.scheme==='classic'?R.totalTSc:R.totalTS,{n:out.turbines.length})}</span></div>`;
   tb.innerHTML=th;body.appendChild(tb);
 
   if(out.meteoInfo){const p=document.createElement('p');p.className='hint';p.style.marginTop='10px';
@@ -1714,13 +1896,14 @@ $('copyTSV').addEventListener('click',async()=>{
     lines.push([T.name,R.rFullAep,...methods.map(()=>deNum(T.fullAep*1000,0)),R.uKwh].join('\t'));
     if(T.ref!==null){lines.push([T.name,R.rRef,...methods.map(()=>deNum(T.ref*1000,0)),R.uKwh].join('\t'));
       lines.push([T.name,R.rDev,...methods.map(()=>deNum(T.dev,2)),R.uPct].join('\t'));}
-    push(R.rClassicHours,'classicHours',1,R.uH);
-    push(R.rClassicLoss,'classicLoss',0,R.uKwh,1000);
-    push(R.rClassicLoss,'classicPct',3,R.uPct);
-    push(R.rNzLoss,'nzLoss',0,R.uKwh,1000);
-    push(R.rNzLoss,'nzPct',3,R.uPct);
-    push(R.rSaving,'saving',0,R.uKwh,1000);
-    push(R.rSaving,'savingPP',3,R.uPp);
+    const sc=RESULTS.scheme||'both';
+    if(sc!=='nz'){push(R.rClassicHours,'classicHours',1,R.uH);
+      push(R.rClassicLoss,'classicLoss',0,R.uKwh,1000);
+      push(R.rClassicLoss,'classicPct',3,R.uPct);}
+    if(sc!=='classic'){push(R.rNzLoss,'nzLoss',0,R.uKwh,1000);
+      push(R.rNzLoss,'nzPct',3,R.uPct);}
+    if(sc==='both'){push(R.rSaving,'saving',0,R.uKwh,1000);
+      push(R.rSaving,'savingPP',3,R.uPp);}
   }
   try{await navigator.clipboard.writeText(lines.join('\n'));
     setStatus($('calcStatus'),'ok',t('m.copied'));
@@ -1731,7 +1914,7 @@ $('copyTSV').addEventListener('click',async()=>{
 $('downloadXLSX').addEventListener('click',()=>{
   if(!RESULTS)return;
   const wb=XLSX.utils.book_new();
-  const methods=Object.keys(RESULTS.turbines[0].methods);
+  const methods=Object.keys(RESULTS.turbines[0].methods),sc=RESULTS.scheme||'both';
   // All summary
   const sumRows=[];
   const rec=(wea,ml,metric,value,unit)=>{const o={};o[R.xWea]=wea;o[R.xMethod]=ml;o[R.metric]=metric;o[R.xValue]=value;o[R.unit]=unit;return o;};
@@ -1741,19 +1924,19 @@ $('downloadXLSX').addEventListener('click',()=>{
       sumRows.push(rec(T.name,ml,R.rFullAep,+(T.fullAep*1000).toFixed(0),R.uKwh));
       if(T.ref!==null){sumRows.push(rec(T.name,ml,R.rRef,+(T.ref*1000).toFixed(0),R.uKwh));
         sumRows.push(rec(T.name,ml,R.rDev,+T.dev.toFixed(3),R.uPct));}
-      sumRows.push(rec(T.name,ml,R.rClassicHours,+M.classicHours.toFixed(2),R.uH));
-      sumRows.push(rec(T.name,ml,R.rClassicLoss,+(M.classicLoss*1000).toFixed(0),R.uKwh));
-      sumRows.push(rec(T.name,ml,R.rClassicLoss,+M.classicPct.toFixed(3),R.uPct));
-      sumRows.push(rec(T.name,ml,R.rNzLoss,+(M.nzLoss*1000).toFixed(0),R.uKwh));
-      sumRows.push(rec(T.name,ml,R.rNzLoss,+M.nzPct.toFixed(3),R.uPct));
-      sumRows.push(rec(T.name,ml,R.rSaving,+(M.saving*1000).toFixed(0),R.uKwh));
-      sumRows.push(rec(T.name,ml,R.rSaving,+M.savingPP.toFixed(3),R.uPp));
+      if(sc!=='nz'){sumRows.push(rec(T.name,ml,R.rClassicHours,+M.classicHours.toFixed(2),R.uH));
+        sumRows.push(rec(T.name,ml,R.rClassicLoss,+(M.classicLoss*1000).toFixed(0),R.uKwh));
+        sumRows.push(rec(T.name,ml,R.rClassicLoss,+M.classicPct.toFixed(3),R.uPct));}
+      if(sc!=='classic'){sumRows.push(rec(T.name,ml,R.rNzLoss,+(M.nzLoss*1000).toFixed(0),R.uKwh));
+        sumRows.push(rec(T.name,ml,R.rNzLoss,+M.nzPct.toFixed(3),R.uPct));}
+      if(sc==='both'){sumRows.push(rec(T.name,ml,R.rSaving,+(M.saving*1000).toFixed(0),R.uKwh));
+        sumRows.push(rec(T.name,ml,R.rSaving,+M.savingPP.toFixed(3),R.uPp));}
       if(M.tsAep)sumRows.push(rec(T.name,ml,R.rTsAep,+(M.tsAep*1000).toFixed(0),R.uKwh));
     }
   }
   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(sumRows),R.xSheetSummary);
   // per turbine NZ matrix
-  for(const T of RESULTS.turbines){
+  if(sc!=='classic')for(const T of RESULTS.turbines){
     for(const m of methods){
       const rows=T.methods[m].rows.map(r=>{
         const o={};
@@ -2002,7 +2185,7 @@ function aggregate(list,ref){
 let genTimer=null,genSeq=0;
 function scheduleGen(delay){clearTimeout(genTimer);genTimer=setTimeout(()=>generateNz(false),delay==null?250:delay);}
 async function generateNz(fromButton){
-  if(document.querySelector('input[name=nzMode]:checked').value!=='auto')return;
+  if(document.querySelector('input[name=nzMode]:checked').value!=='auto'||scheme()==='classic')return;
   const st=$('genStatus'),seq=++genSeq;
   const months=scopeMonths();
   if(!months.length){setStatus(st,'warn',t('m.noMonths'));GEN=null;renderNzPreview();return;}
@@ -2025,8 +2208,7 @@ async function generateNz(fromButton){
 
   const P=+$('nzParts').value||10,ref=$('sunRef').value;
   const z0Mode=$('nz0Mode').value,z0Val=num($('nz0Val').value)||0;
-  const cb=num($('clsBefore').value)||0,ca=num($('clsAfter').value)||0;
-  const nzLines=[],clsLines=[],rows=[];
+  const nzLines=[],rows=[];
   for(const m of months){
     const mo=MONTH_CANON[m];
     const a=aggregate(nights[m]||[],ref);
@@ -2040,11 +2222,9 @@ async function generateNz(fromButton){
       if(pre>0)nzLines.push(`${mo} 0 ${minToStr(z0)} ${minToStr(b[0])}`);else z0=null;
     }
     for(let i=1;i<=P;i++)nzLines.push(`${mo} ${i} ${minToStr(b[i-1])} ${minToStr(b[i])}`);
-    clsLines.push(`${mo} ${minToStr(Math.round(S-cb))} ${minToStr(Math.round(R+ca))}`);
-    rows.push({m,S,R,L:Lm,z0,b,cls:[Math.round(S-cb),Math.round(R+ca)]});
+    rows.push({m,S,R,L:Lm,z0,b});
   }
   $('cfgNz').value=nzLines.join('\n');
-  $('cfgClassic').value=clsLines.join('\n');
   GEN={rows,P,src:srcLabel,lat:SITE.lat,lon:SITE.lon,y0,y1};
   renderNzPreview();renderGrids();saveState();
   setStatus(st,'ok',t('m.genOk',{n:months.length,lat:SITE.lat.toFixed(4),lon:SITE.lon.toFixed(4),src:srcLabel,y0,y1})+extra);
@@ -2055,12 +2235,12 @@ function renderNzPreview(){
   const el=$('nzPreview');
   if(!GEN||!GEN.rows.length){el.innerHTML='';return;}
   const pos=x=>((((x-720)%1440)+1440)%1440)/1440*100;
-  let h=`<table class="data-table"><thead><tr><th>${t('pv.month')}</th><th>${t('pv.set')}</th><th>${t('pv.rise')}</th><th>${t('pv.night')}</th><th>${t('pv.one')}</th><th>NZ0</th><th>${t('pv.classic')}</th><th style="text-align:left">12:00 → 12:00</th></tr></thead><tbody>`;
+  let h=`<table class="data-table"><thead><tr><th>${t('pv.month')}</th><th>${t('pv.set')}</th><th>${t('pv.rise')}</th><th>${t('pv.night')}</th><th>${t('pv.one')}</th><th>NZ0</th><th style="text-align:left">12:00 → 12:00</th></tr></thead><tbody>`;
   for(const r of GEN.rows){
     let bar='';
     if(r.z0!==null)bar+=`<i class="z0" style="left:${pos(r.z0)}%;width:${(r.b[0]-r.z0)/14.4}%"></i>`;
     for(let i=1;i<r.b.length;i++)bar+=`<i style="left:${pos(r.b[i-1])}%;width:${(r.b[i]-r.b[i-1])/14.4}%"></i>`;
-    h+=`<tr><td>${monthShort(r.m)}</td><td>${hm(r.S)}</td><td>${hm(r.R)}</td><td>${dur(r.L)}</td><td>${Math.round(r.L/GEN.P)} min</td><td>${r.z0===null?'—':hm(r.z0)}</td><td>${hm(r.cls[0])}–${hm(r.cls[1])}</td><td><div class="nzbar">${bar}</div></td></tr>`;
+    h+=`<tr><td>${monthShort(r.m)}</td><td>${hm(r.S)}</td><td>${hm(r.R)}</td><td>${dur(r.L)}</td><td>${Math.round(r.L/GEN.P)} min</td><td>${r.z0===null?'—':hm(r.z0)}</td><td><div class="nzbar">${bar}</div></td></tr>`;
   }
   h+=`</tbody></table>`;
   let d=`<details class="cfg" style="margin-top:8px;margin-bottom:0"><summary>${t('pv.all',{n:$('cfgNz').value.split('\n').filter(Boolean).length})}</summary><div class="cfg-body"><div class="data-table-wrap"><table class="data-table"><thead><tr><th>${t('pv.month')}</th>`;
@@ -2225,6 +2405,7 @@ $('eraFrom').addEventListener('input',()=>{syncYears(true);saveState();scheduleG
 $('eraTo').addEventListener('input',()=>{syncYears(true);saveState();scheduleGen(600);});
 $('yearFrom').addEventListener('input',()=>{syncYears(false);scheduleGen(600);});
 $('yearTo').addEventListener('input',()=>{syncYears(false);scheduleGen(600);});
+['yearFrom','yearTo','eraFrom','eraTo'].forEach(id=>$(id).addEventListener('input',renderClassicPreview));
 $('era5Btn').addEventListener('click',async()=>{
   const st=$('meteoStatus');
   const now=new Date().getUTCFullYear();
@@ -2233,7 +2414,7 @@ $('era5Btn').addEventListener('click',async()=>{
   let note='';if(y1>=now){y1=now-1;note=' '+t('m.era5Clamp',{y:y1});}
   y0=Math.max(1940,y0);
   const tz=$('tz').value,shift=tz==='UTC+1'?60:0;
-  const mo=[],mi=[],T=[],V=[],yrs=new Set();
+  const mo=[],dy=[],yr=[],mi=[],T=[],V=[],yrs=new Set();
   const btn=$('era5Btn');btn.disabled=true;
   try{
     for(let y=y0;y<=y1;y+=5){
@@ -2245,15 +2426,15 @@ $('era5Btn').addEventListener('click',async()=>{
       const tt=h.time||[],ta=h.temperature_2m||[],va=h.wind_speed_100m||[];
       for(let i=0;i<tt.length;i++){
         if(ta[i]==null||va[i]==null)continue;
-        let Y,M,MIN;
-        if(shift){const d=new Date(Date.parse(tt[i]+':00Z')+shift*60000);Y=d.getUTCFullYear();M=d.getUTCMonth()+1;MIN=d.getUTCHours()*60+d.getUTCMinutes();}
-        else{Y=+tt[i].slice(0,4);M=+tt[i].slice(5,7);MIN=(+tt[i].slice(11,13))*60+(+tt[i].slice(14,16));}
+        let Y,M,D,MIN;
+        if(shift){const d=new Date(Date.parse(tt[i]+':00Z')+shift*60000);Y=d.getUTCFullYear();M=d.getUTCMonth()+1;D=d.getUTCDate();MIN=d.getUTCHours()*60+d.getUTCMinutes();}
+        else{Y=+tt[i].slice(0,4);M=+tt[i].slice(5,7);D=+tt[i].slice(8,10);MIN=(+tt[i].slice(11,13))*60+(+tt[i].slice(14,16));}
         if(Y<y0||Y>y1)continue;
-        mo.push(M);mi.push(MIN);T.push(ta[i]);V.push(va[i]);yrs.add(Y);
+        mo.push(M);dy.push(D);yr.push(Y);mi.push(MIN);T.push(ta[i]);V.push(va[i]);yrs.add(Y);
       }
     }
     if(!mo.length)throw new Error('no data');
-    METEO={month:Int8Array.from(mo),minute:Int16Array.from(mi),T:Float32Array.from(T),V:Float32Array.from(V),
+    METEO={month:Int8Array.from(mo),day:Int8Array.from(dy),year:Int16Array.from(yr),minute:Int16Array.from(mi),T:Float32Array.from(T),V:Float32Array.from(V),
       years:yrs.size,dtH:1,n:mo.length,name:`ERA5 ${SITE.lat.toFixed(3)}, ${SITE.lon.toFixed(3)}`,dateFmt:'iso'};
     setBadge('badge.rows',{k:mo.length,y:yrs.size});
     setStatus(st,'ok',t('m.era5Ok',{k:mo.length.toLocaleString(LANG==='de'?'de-DE':'en-US'),y:yrs.size,lat:SITE.lat.toFixed(4),lon:SITE.lon.toFixed(4)})+note);
@@ -2264,9 +2445,21 @@ $('era5Btn').addEventListener('click',async()=>{
 // ============================================================
 // UI WIRING
 // ============================================================
-function siteChanged(){saveState();scheduleGen(400);}
+function siteChanged(){saveState();scheduleGen(400);renderClassicPreview();}
 ['tz','sunSrc','nightDef','nzParts','sunRef','nz0Mode'].forEach(id=>$(id).addEventListener('change',()=>{saveState();scheduleGen(0);}));
-['nz0Val','clsBefore','clsAfter'].forEach(id=>$(id).addEventListener('input',()=>{saveState();scheduleGen(400);}));
+$('nz0Val').addEventListener('input',()=>{saveState();scheduleGen(400);});
+['tz','sunSrc'].forEach(id=>$(id).addEventListener('change',renderClassicPreview));
+['clsFrom','clsTo','clsBefore','clsAfter','clsFixFrom','clsFixTo','cfgClassic','classicThr'].forEach(id=>$(id).addEventListener('input',()=>{saveState();renderClassicPreview();}));
+['clsBeforeDir','clsAfterDir'].forEach(id=>$(id).addEventListener('change',()=>{saveState();renderClassicPreview();}));
+document.querySelectorAll('[data-cls]').forEach(b=>b.addEventListener('click',()=>{
+  const[a,z]=b.dataset.cls.split(',');
+  $('clsBefore').value=a;$('clsBeforeDir').value='before';$('clsAfter').value=z;$('clsAfterDir').value='after';
+  saveState();renderClassicPreview();
+}));
+document.querySelectorAll('input[name=clsWin]').forEach(el=>el.addEventListener('change',()=>{syncVisibility();saveState();renderClassicPreview();}));
+document.querySelectorAll('input[name=scheme]').forEach(el=>el.addEventListener('change',()=>{
+  syncVisibility();saveState();renderClassicPreview();if(scheme()!=='classic')scheduleGen(0);
+}));
 $('genBtn').addEventListener('click',()=>generateNz(true));
 document.querySelectorAll('input[name=nzMode]').forEach(el=>el.addEventListener('change',()=>{
   syncVisibility();
@@ -2284,12 +2477,23 @@ function syncVisibility(){
   $('nzAuto').style.display=auto?'':'none';$('nzManual').style.display=auto?'none':'';
   const era=document.querySelector('input[name=meteoSrc]:checked').value==='era5';
   $('era5Pane').style.display=era?'':'none';$('csvPane').style.display=era?'none':'';
+  const sc=scheme(),cw=clsWinMode();
+  $('nzCard').style.display=sc==='classic'?'none':'';
+  $('thrCard').style.display=sc==='classic'?'none':'';
+  $('monthsWrap').style.display=sc==='classic'?'none':'';
+  $('classicCard').style.display=sc==='nz'?'none':'';
+  $('manualNzField').style.display=sc==='classic'?'none':'';
+  $('manualClsField').style.display=sc==='nz'?'none':'';
+  $('clsSunPane').style.display=cw==='sun'?'':'none';
+  $('clsFixedPane').style.display=cw==='fixed'?'':'none';
+  $('clsMonthPane').style.display=cw==='month'?'':'none';
 }
 document.querySelectorAll('input[name=method],input[name=hoursSrc]').forEach(el=>el.addEventListener('change',()=>{syncVisibility();saveState();}));
 $('cfgMonths').addEventListener('input',saveState);
 $('dateFmt').addEventListener('change',saveState);
 
-const OPT_DEFAULTS={crs:'etrs',tz:'Europe/Berlin',sunSrc:'noaa',nightDef:'sun',nzParts:'10',sunRef:'mean',nz0Mode:'pct',nz0Val:'15',clsBefore:'60',clsAfter:'0'};
+const OPT_DEFAULTS={crs:'etrs',tz:'Europe/Berlin',sunSrc:'noaa',nightDef:'sun',nzParts:'10',sunRef:'mean',nz0Mode:'pct',nz0Val:'15',clsBefore:'0',clsAfter:'0',
+  clsBeforeDir:'before',clsAfterDir:'after',clsFrom:'01.04',clsTo:'31.10',clsFixFrom:'20:00',clsFixTo:'06:00'};
 function setRadio(name,v){const el=document.querySelector(`input[name=${name}][value=${v}]`);if(el)el.checked=true;}
 
 $('loadExample').addEventListener('click',()=>{
@@ -2298,18 +2502,19 @@ $('loadExample').addEventListener('click',()=>{
   addWt({name:'BN15',sectors:EX_SEC_BN15,curve:EX_PC_BN15});
   addWt({name:'BN16',sectors:EX_SEC_BN16,curve:EX_PC_BN16});
   // the validated example uses the original project windows -> manual NZ mode
-  setRadio('nzMode','manual');
+  setRadio('nzMode','manual');setRadio('scheme','both');setRadio('clsWin','month');
+  $('clsFrom').value='01.04';$('clsTo').value='31.10';$('classicThr').value=6.5;
   $('cfgMonths').value=CFG_MONTHS_DEFAULT;$('cfgNz').value=CFG_NZ_DEFAULT;$('cfgClassic').value=CFG_CLASSIC_DEFAULT;
   $('nz0Factor').value=0.15;
   THR_STORE=parseStoreFromThrText(CFG_THR_DEFAULT);
-  GEN=null;renderNzPreview();renderChips();syncVisibility();renderGrids();
+  GEN=null;renderNzPreview();renderChips();syncVisibility();renderGrids();renderClassicPreview();
   renderWts();saveState();
 });
 
 $('resetAll').addEventListener('click',()=>{
   wts=[];nextId=1;$('wtList').innerHTML='';addWt({name:'WEA 1'});
   for(const k in OPT_DEFAULTS)$(k).value=OPT_DEFAULTS[k];
-  setRadio('nzMode','auto');setRadio('meteoSrc','csv');
+  setRadio('nzMode','auto');setRadio('meteoSrc','csv');setRadio('scheme','both');setRadio('clsWin','sun');
   $('cfgMonths').value=CFG_MONTHS_DEFAULT;
   $('cfgNz').value=CFG_NZ_DEFAULT;$('cfgClassic').value=CFG_CLASSIC_DEFAULT;
   THR_STORE=parseStoreFromThrText(CFG_THR_DEFAULT);HRS_STORE={};
@@ -2319,7 +2524,7 @@ $('resetAll').addEventListener('click',()=>{
   $('resultsCard').style.display='none';$('resultsPlaceholder').style.display='';
   $('calcStatus').className='status';
   fillZones();updateCoordLabels();writeFields();
-  syncNz0Label();renderChips();syncVisibility();renderGrids();
+  syncNz0Label();renderChips();syncVisibility();renderGrids();renderClassicPreview();
   generateNz(false);
   saveState();
 });
@@ -2349,6 +2554,7 @@ function saveState(){
     dateFmt:$('dateFmt').value,
     site:SITE,zone:$('zone').value,
     nzMode:document.querySelector('input[name=nzMode]:checked').value,
+    scheme:scheme(),clsWin:clsWinMode(),
     meteoSrc:document.querySelector('input[name=meteoSrc]:checked').value,
     opts:Object.fromEntries(Object.keys(OPT_DEFAULTS).map(k=>[k,$(k).value])),
     thrStore:THR_STORE,hrsStore:HRS_STORE,
@@ -2384,6 +2590,8 @@ function loadState(){
       if(st.method)setRadio('method',st.method);
       if(st.hoursSrc)setRadio('hoursSrc',st.hoursSrc);
       if(st.nzMode)setRadio('nzMode',st.nzMode);
+      if(st.scheme)setRadio('scheme',st.scheme);
+      if(st.clsWin)setRadio('clsWin',st.clsWin);
       if(st.meteoSrc)setRadio('meteoSrc',st.meteoSrc);
       if(st.site&&isFinite(st.site.lat)&&isFinite(st.site.lon))SITE={lat:+st.site.lat,lon:+st.site.lon};
       if(st.opts)for(const k in OPT_DEFAULTS)if(st.opts[k]!==undefined)$(k).value=st.opts[k];
@@ -2401,7 +2609,7 @@ function loadState(){
 }
 function refreshDynamic(){
   fillZones(+$('zone').value||null);updateCoordLabels();writeFields();
-  renderChips();renderGrids();renderNzPreview();
+  renderChips();renderGrids();renderNzPreview();renderClassicPreview();
 }
 { // nz parts selector
   const sel=$('nzParts');
@@ -2415,7 +2623,7 @@ applyI18n=function(){_applyI18n();labelParts();};
 loadState();
 applyI18n();
 initMap();
-renderChips();renderGrids();
+renderChips();renderGrids();renderClassicPreview();
 generateNz(false);
 </script>
 </body>
