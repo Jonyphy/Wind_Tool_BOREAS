@@ -169,6 +169,8 @@ table.grid input.miss{background:var(--danger-bg);border-color:var(--danger)}
 .grid-tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px}
 .grid-tools input{width:70px}
 .cls-pane{margin-top:10px}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--border);border-radius:9px;margin-bottom:6px;cursor:pointer;font-size:12.5px}
+.opt input{margin-top:3px;accent-color:var(--accent)}.opt small{color:var(--text-3);font-size:11.5px}
 .cls-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12px;color:var(--text-2);margin-bottom:6px}
 .cls-row input[type=number]{width:72px}.cls-row input[type=time]{width:110px}.cls-row select{width:auto}
 .cls-k{min-width:44px;font-weight:500;color:var(--text)}
@@ -420,7 +422,7 @@ table.grid input.miss{background:var(--danger-bg);border-color:var(--danger)}
         <label><input type="radio" name="meteoSrc" value="era5"/><span data-i18n="seg.era5">Fetch ERA5 for the site</span></label>
       </div>
       <div id="era5Pane" style="display:none">
-        <p class="hint" style="margin:0 0 10px" data-i18n="era5.hint">Hourly 2 m temperature and 100 m wind from ERA5 (via Open-Meteo) at the site coordinates, in the time zone chosen above, for the year range below. Reanalysis wind is not hub-height site wind — for the time-series method, set each turbine's wind scale.</p>
+        <p class="hint" style="margin:0 0 10px" data-i18n="era5.hint">Hourly 2 m temperature, 100 m and 10 m wind from ERA5 (via Open-Meteo) at the site coordinates, in the time zone chosen above, for the year range below. Reanalysis wind is not hub-height site wind — for the time-series method, set each turbine's wind scale.</p>
         <div class="grid-2">
           <div class="field" style="margin:0"><label class="label" data-i18n="label.yearFrom">Year from</label><input type="number" id="eraFrom" value="2010"/></div>
           <div class="field" style="margin:0"><label class="label" data-i18n="label.yearTo">Year to</label><input type="number" id="eraTo" value="2025"/></div>
@@ -433,6 +435,11 @@ table.grid input.miss{background:var(--danger-bg);border-color:var(--danger)}
         <div class="field" style="margin:0"><label class="label" data-i18n="label.colDt">DateTime column</label><select id="colDt"></select></div>
         <div class="field" style="margin:0"><label class="label" data-i18n="label.colT">Temperature column</label><select id="colT"></select></div>
         <div class="field" style="margin:0"><label class="label" data-i18n="label.colV">Wind speed column</label><select id="colV"></select></div>
+      </div>
+      <div class="grid-3" style="margin-top:10px">
+        <div class="field" style="margin:0"><label class="label" data-i18n="label.h1">Height of that wind (m)</label><input type="number" id="csvH1" step="1" value="100"/></div>
+        <div class="field" style="margin:0"><label class="label" data-i18n="label.colV2">Second wind column (other height, optional)</label><select id="colV2"></select></div>
+        <div class="field" style="margin:0"><label class="label" data-i18n="label.h2">Height of second wind (m)</label><input type="number" id="csvH2" step="1" value="10"/></div>
       </div>
       <div class="grid-4" style="margin-top:10px">
         <div class="field" style="margin:0"><label class="label" data-i18n="label.dateFmt">Date format</label>
@@ -450,6 +457,24 @@ table.grid input.miss{background:var(--danger-bg);border-color:var(--danger)}
       <div style="margin-top:12px"><button class="btn btn-secondary btn-sm" id="parseBtn"><svg viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg><span data-i18n="btn.parse">Parse file</span></button></div>
       </div>
       <div class="status" id="meteoStatus"></div>
+    </div>
+  </div>
+
+  <!-- Time series: wind at hub height -->
+  <div class="card" id="tsCard">
+    <div class="card-header">
+      <div class="card-title"><svg viewBox="0 0 24 24"><path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2"/></svg><span data-i18n="card.ts">Time series: wind at hub height</span></div>
+    </div>
+    <div class="card-body">
+      <p class="hint" style="margin:0 0 10px" data-i18n="ts.hint">The stop limit (e.g. 7 m/s) applies to the wind at hub height. Use these options when the meteo wind is at another height or not at the turbine.</p>
+      <label class="opt"><input type="checkbox" id="tsShear"/><span><b data-i18n="ts.shear">Extrapolate to hub height every hour</b><br><small data-i18n="ts.shearHint">Uses the two wind heights of the data (ERA5: 100 m and 10 m) to find how the wind grows with height in each hour, so calm stable nights keep their strong increase. Needs the hub height of each turbine.</small></span></label>
+      <label class="opt"><input type="checkbox" id="tsMean"/><span><b data-i18n="ts.mean">Scale to the turbine's mean wind</b><br><small data-i18n="ts.meanHint">One factor per turbine, so the series has the same long-term mean as the sector data (mean of v_wake). Replaces the manual wind scale. This is windPRO's step.</small></span></label>
+      <label class="opt"><input type="checkbox" id="tsNorm"/><span><b data-i18n="ts.norm">Rescale production to the annual yield</b><br><small data-i18n="ts.normHint">The series production is scaled to the windPRO AEP ref (or to the model yield if empty), and the % refers to that yield. Like windPRO LOSS&amp;UNCERTAINTY.</small></span></label>
+      <div class="presets">
+        <button type="button" class="btn btn-secondary btn-sm" data-ts="0,1,1" data-i18n="ts.pWp">Same as windPRO</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-ts="1,1,1" data-i18n="ts.pBest">Best estimate (hourly height correction)</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-ts="0,0,0" data-i18n="ts.pOff">Off (wind as given)</button>
+      </div>
     </div>
   </div>
 
@@ -576,9 +601,10 @@ table.grid input.miss{background:var(--danger-bg);border-color:var(--danger)}
       </div>
     </div>
     <div class="wt-body">
-      <div class="grid-2" style="margin-bottom:10px">
+      <div class="grid-3" style="margin-bottom:10px">
         <div class="field" style="margin:0"><label class="label" data-i18n="wt.ref">windPRO AEP ref (MWh/a, optional)</label><input type="number" class="wt-ref" step="0.1" placeholder="e.g. 19982.5"/></div>
         <div class="field" style="margin:0"><label class="label" data-i18n="wt.scale">Wind scale (time series)</label><input type="number" class="wt-scale" step="0.01" value="1.00"/></div>
+        <div class="field" style="margin:0"><label class="label" data-i18n="wt.hub">Hub height (m)</label><input type="number" class="wt-hub" step="1" placeholder="e.g. 166"/></div>
       </div>
       <div class="field"><label class="label" data-i18n-html="wt.sectors">Sector data &mdash; <code>sector angle freq% A k v_free v_wake</code></label>
         <textarea class="wt-sectors" rows="5" spellcheck="false" placeholder="1  0    4.5  6.0  1.91  5.35  5.35&#10;2  30   4.7  5.9  2.03  5.25  5.25&#10;..."></textarea>
@@ -613,6 +639,21 @@ document.getElementById('themeBtn').addEventListener('click',()=>{
 // ============================================================
 const I18N={
 en:{
+'label.h1':'Height of that wind (m)','label.colV2':'Second wind column (other height, optional)','label.h2':'Height of second wind (m)',
+'card.ts':'Time series: wind at hub height',
+'ts.hint':'The stop limit (e.g. 7 m/s) applies to the wind at hub height. Use these options when the meteo wind is at another height or not at the turbine.',
+'ts.shear':'Extrapolate to hub height every hour',
+'ts.shearHint':'Uses the two wind heights of the data (ERA5: 100 m and 10 m) to find how the wind grows with height in each hour, so calm stable nights keep their strong increase. Needs the hub height of each turbine.',
+'ts.mean':'Scale to the turbine\'s mean wind',
+'ts.meanHint':'One factor per turbine, so the series has the same long-term mean as the sector data (mean of v_wake). Replaces the manual wind scale. This is windPRO\'s step.',
+'ts.norm':'Rescale production to the annual yield',
+'ts.normHint':'The series production is scaled to the windPRO AEP ref (or to the model yield if empty), and the % refers to that yield. Like windPRO LOSS&UNCERTAINTY.',
+'ts.pWp':'Same as windPRO','ts.pBest':'Best estimate (hourly height correction)','ts.pOff':'Off (wind as given)',
+'wt.hub':'Hub height (m)',
+'m.tsNoV2':'Hourly height correction needs a second wind height: fetch ERA5 again, or choose a second wind column and parse the file again.',
+'m.tsHub':'Enter the hub height of {name} for the hourly height correction.',
+'m.tsSameH':'The two wind heights must differ.',
+
 'label.scheme':'What to calculate','seg.sClassic':'Classic only','seg.sNz':'Night windows (NZ) only','seg.sBoth':'NZ + classic (saving)','label.method':'Method',
 'card.classic':'Classic scheme',
 'cls.hint':'The turbine stops inside the period and the time window while the wind is below the threshold and the temperature is inside the range under Configuration.',
@@ -776,7 +817,7 @@ en:{
 'btn.thrDefault':'Load standard values','btn.fillEmpty':'Fill empty cells','btn.fillAll':'Set all',
 'label.manualGrid':'Active hours per window (h/a) — type or paste from Excel',
 'seg.upload':'Upload CSV','seg.era5':'Fetch ERA5 for the site',
-'era5.hint':'Hourly 2 m temperature and 100 m wind from ERA5 (via Open-Meteo) at the site coordinates, in the time zone chosen above, for the year range below. Reanalysis wind is not hub-height site wind — for the time-series method, set each turbine\'s wind scale.',
+'era5.hint':'Hourly 2 m temperature, 100 m and 10 m wind from ERA5 (via Open-Meteo) at the site coordinates, in the time zone chosen above, for the year range below. Reanalysis wind is not hub-height site wind — for the time-series method, set each turbine\'s wind scale.',
 'btn.fetch':'Fetch ERA5 data',
 'hint.temp':'Turbines stop only while the temperature is inside this range.',
 'cfg.advanced':'Advanced: configuration as text','hint.advanced':'This is what the controls above produce. Copy it into another project, or paste a saved setup back in.',
@@ -791,6 +832,21 @@ en:{
 'm.classicBadLine':'Classic windows: bad line "{l}"'
 },
 de:{
+'label.h1':'Höhe dieses Winds (m)','label.colV2':'Zweite Windspalte (andere Höhe, optional)','label.h2':'Höhe des zweiten Winds (m)',
+'card.ts':'Zeitreihe: Wind in Nabenhöhe',
+'ts.hint':'Der Abschaltwert (z. B. 7 m/s) gilt für den Wind in Nabenhöhe. Diese Optionen nutzen, wenn der Meteowind in einer anderen Höhe oder nicht an der WEA liegt.',
+'ts.shear':'Stündlich auf Nabenhöhe hochrechnen',
+'ts.shearHint':'Nutzt die zwei Windhöhen der Daten (ERA5: 100 m und 10 m), um für jede Stunde die Zunahme des Winds mit der Höhe zu bestimmen. So behalten ruhige, stabile Nächte ihre starke Zunahme. Braucht die Nabenhöhe jeder WEA.',
+'ts.mean':'Auf mittleren Wind der WEA skalieren',
+'ts.meanHint':'Ein Faktor je WEA, damit die Zeitreihe dasselbe langjährige Mittel wie die Sektordaten hat (Mittel von v_wake). Ersetzt die manuelle Windskalierung. Das ist der Schritt von windPRO.',
+'ts.norm':'Produktion auf Jahresertrag skalieren',
+'ts.normHint':'Die Produktion der Zeitreihe wird auf die windPRO-Ertragsreferenz skaliert (oder auf den Modellertrag, wenn leer), und das % bezieht sich auf diesen Ertrag. Wie windPRO LOSS&UNCERTAINTY.',
+'ts.pWp':'Wie windPRO','ts.pBest':'Beste Schätzung (stündliche Höhenkorrektur)','ts.pOff':'Aus (Wind wie geliefert)',
+'wt.hub':'Nabenhöhe (m)',
+'m.tsNoV2':'Die stündliche Höhenkorrektur braucht eine zweite Windhöhe: ERA5 neu abrufen oder eine zweite Windspalte wählen und die Datei neu einlesen.',
+'m.tsHub':'Nabenhöhe von {name} für die stündliche Höhenkorrektur eingeben.',
+'m.tsSameH':'Die beiden Windhöhen müssen sich unterscheiden.',
+
 'label.scheme':'Was berechnen','seg.sClassic':'Nur klassisch','seg.sNz':'Nur Nachtzehntel (NZ)','seg.sBoth':'NZ + klassisch (Einsparung)','label.method':'Methode',
 'card.classic':'Klassisches Schema',
 'cls.hint':'Die WEA wird im Zeitraum und im Zeitfenster abgeschaltet, solange der Wind unter dem Schwellenwert und die Temperatur im Bereich unter Konfiguration liegt.',
@@ -954,7 +1010,7 @@ de:{
 'btn.thrDefault':'Standardwerte laden','btn.fillEmpty':'Leere Zellen füllen','btn.fillAll':'Alle setzen',
 'label.manualGrid':'Aktivstunden je Fenster (h/a) — eintippen oder aus Excel einfügen',
 'seg.upload':'CSV hochladen','seg.era5':'ERA5 für den Standort holen',
-'era5.hint':'Stündliche 2-m-Temperatur und 100-m-Wind aus ERA5 (über Open-Meteo) am Standort, in der oben gewählten Zeitzone, für den Jahresbereich unten. Reanalyse-Wind ist kein Nabenhöhen-Standortwind — für die Zeitreihenmethode die Windskalierung je Anlage setzen.',
+'era5.hint':'Stündliche 2-m-Temperatur, 100-m- und 10-m-Wind aus ERA5 (über Open-Meteo) am Standort, in der oben gewählten Zeitzone, für den Jahresbereich unten. Reanalyse-Wind ist kein Nabenhöhen-Standortwind — für die Zeitreihenmethode die Windskalierung je Anlage setzen.',
 'btn.fetch':'ERA5-Daten holen',
 'hint.temp':'Die Anlagen stoppen nur, solange die Temperatur in diesem Bereich liegt.',
 'cfg.advanced':'Erweitert: Konfiguration als Text','hint.advanced':'Das erzeugen die Eingaben oben. In ein anderes Projekt kopieren oder ein gespeichertes Setup wieder einfügen.',
@@ -1025,6 +1081,8 @@ const R={
   rNzLoss:'Verlust NZ',
   rSaving:'Einsparung ggü. klassisch',
   rTsAep:'Jahresertrag Zeitreihe (Info)',
+  rTsVhub:'Mittlerer Wind Nabenhöhe Zeitreihe',rTsAlpha:'Mittlerer Höhenexponent α (stündlich)',
+  rTsScale:'Windskalierung Zeitreihe',rTsNorm:'Skalierung auf Jahresertrag',rTsBase:'Bezugsertrag für %',uMs:'m/s',uF:'Faktor',
   rFullAep:'Modell-Jahresertrag',
   rRef:'windPRO-Ertragsreferenz',
   rDev:'Abweichung ggü. windPRO',
@@ -1380,11 +1438,12 @@ $('meteoFile').addEventListener('change',async e=>{
     const sep=(first.split(';').length>first.split(',').length)?';':',';
     const header=first.replace(/\r/,'').split(sep).map(h=>h.trim());
     RAW={text,sep,header,name:f.name};
-    for(const sel of[$('colDt'),$('colT'),$('colV')]){
+    for(const sel of[$('colDt'),$('colT'),$('colV'),$('colV2')]){
       sel.innerHTML='';
       header.forEach((h,i)=>{const o=document.createElement('option');o.value=i;o.textContent=h||('col '+(i+1));sel.appendChild(o);});
     }
     const opt=document.createElement('option');opt.value=-1;opt.textContent=t('m.none');$('colV').insertBefore(opt,$('colV').firstChild);
+    const opt2=opt.cloneNode(true);$('colV2').insertBefore(opt2,$('colV2').firstChild);$('colV2').value=-1;
     // guesses
     const gi=(re)=>header.findIndex(h=>re.test(h));
     let i=gi(/date|time|stamp|datum|zeit/i);$('colDt').value=i>=0?i:0;
@@ -1442,7 +1501,7 @@ function parseTs(s,fmtCode){
 
 $('parseBtn').addEventListener('click',()=>{
   if(!RAW){setStatus($('meteoStatus'),'err',t('m.selectFirst'));return;}
-  const iDt=+$('colDt').value,iT=+$('colT').value,iV=+$('colV').value;
+  const iDt=+$('colDt').value,iT=+$('colT').value,iV=+$('colV').value,iV2=+$('colV2').value;
   const y0=+$('yearFrom').value,y1=+$('yearTo').value;
   const lines=RAW.text.split('\n');
   const n=lines.length;
@@ -1458,7 +1517,7 @@ $('parseBtn').addEventListener('click',()=>{
   }
 
   const month=new Int8Array(n),day=new Int8Array(n),year=new Int16Array(n),minute=new Int16Array(n),T=new Float32Array(n);
-  const V=iV>=0?new Float32Array(n):null;
+  const V=iV>=0?new Float32Array(n):null,V2=(iV>=0&&iV2>=0&&iV2!==iV)?new Float32Array(n):null;
   const years=new Set();
   let k=0,row=0,badMonth=0;
   setStatus($('meteoStatus'),'info',t('m.parsing'));
@@ -1474,13 +1533,14 @@ $('parseBtn').addEventListener('click',()=>{
       const tv=num(p[iT]);if(isNaN(tv))continue;
       let v=NaN;
       if(V){v=num(p[iV]);if(isNaN(v))continue;}
-      month[k]=ts.mo;day[k]=ts.day;year[k]=ts.y;minute[k]=ts.min;T[k]=tv;if(V)V[k]=v;
+      let v2=NaN;if(V2){v2=num(p[iV2]);if(isNaN(v2))continue;}
+      month[k]=ts.mo;day[k]=ts.day;year[k]=ts.y;minute[k]=ts.min;T[k]=tv;if(V)V[k]=v;if(V2)V2[k]=v2;
       years.add(ts.y);k++;
     }
     if(row<n){setStatus($('meteoStatus'),'info',t('m.parsingPct',{pct:Math.round(row/n*100)}));setTimeout(chunk,0);return;}
     if(k===0){setStatus($('meteoStatus'),'err',t('m.noRows'));return;}
     METEO={month:month.subarray(0,k),day:day.subarray(0,k),year:year.subarray(0,k),minute:minute.subarray(0,k),T:T.subarray(0,k),
-      V:V?V.subarray(0,k):null,years:years.size,dtH:(+$('timestep').value)/60,n:k,name:RAW.name,dateFmt:fmtCode};
+      V:V?V.subarray(0,k):null,V2:V2?V2.subarray(0,k):null,h1:num($('csvH1').value),h2:num($('csvH2').value),years:years.size,dtH:(+$('timestep').value)/60,n:k,name:RAW.name,dateFmt:fmtCode};
     setBadge('badge.rows',{k,y:years.size});
     const badNote=badMonth>0?t('m.badMonth',{n:badMonth.toLocaleString(LANG==='de'?'de-DE':'en-US')}):'';
     const okMsg=t('m.parsed',{k:k.toLocaleString(LANG==='de'?'de-DE':'en-US'),y:years.size,wind:V?t('m.windYes'):t('m.windNo')})+badNote;
@@ -1599,18 +1659,43 @@ function hoursFromMeteo(nzRows,classicWin,tmin,tmax){
   return{nzHours:Array.from(acc,x=>x/years),classicHours:cls/years};
 }
 
-// time-series losses per turbine
-function timeseriesLosses(nzRows,classicWin,tmin,tmax,clsThr,curve,scale){
+// Wind at hub height for one turbine. Returns {V, factor, mean, alpha}.
+// shear: per-step power-law exponent from the two wind heights; mean: scale to target mean wind.
+function hubWind(opts){
+  const{V,V2,h1,h2,n}=METEO,out=new Float32Array(n);
+  let aSum=0,aN=0;
+  if(opts.shear){
+    if(!V2||!isFinite(h1)||!isFinite(h2))throw t('m.tsNoV2');
+    if(Math.abs(h1-h2)<0.5)throw t('m.tsSameH');
+    const lnH=Math.log(h1/h2),lnHub=Math.log(opts.hub/h1);
+    // typical exponent for steps where one of the speeds is too low to give a stable ratio
+    let s=0,c=0;
+    for(let j=0;j<n;j++){if(V[j]>=1&&V2[j]>=0.5){s+=Math.log(V[j]/V2[j])/lnH;c++;}}
+    const aDef=c?Math.min(0.7,Math.max(-0.1,s/c)):1/7;
+    for(let j=0;j<n;j++){
+      let a=(V[j]>=1&&V2[j]>=0.5)?Math.log(V[j]/V2[j])/lnH:aDef;
+      a=Math.min(0.7,Math.max(-0.1,a));
+      out[j]=V[j]*Math.exp(a*lnHub);aSum+=a;aN++;
+    }
+  }else for(let j=0;j<n;j++)out[j]=V[j];
+  let m=0;for(let j=0;j<n;j++)m+=out[j];m/=n;
+  const factor=opts.mean?opts.target/m:opts.scale;
+  if(factor!==1)for(let j=0;j<n;j++)out[j]*=factor;
+  return{V:out,factor,mean:m*factor,alpha:aN?aSum/aN:null};
+}
+
+// time-series losses per turbine (Vh = wind at hub height per step)
+function timeseriesLosses(nzRows,classicWin,tmin,tmax,clsThr,curve,Vh){
   if(!METEO)throw t('m.tsNoMeteo');
   if(!METEO.V)throw t('m.tsNoWind');
   if(classicWin&&!METEO.day)throw t('m.noDay');
-  const{month,day,year,minute,T,V,dtH,years,n}=METEO;
+  const{month,day,year,minute,T,dtH,years,n}=METEO;
   const byMonth={};
   nzRows.forEach((r,i)=>{(byMonth[r.monthNum]=byMonth[r.monthNum]||[]).push({i,s:toMin(r.start),e:toMin(r.end),thr:r.thr});});
   const eAcc=new Float64Array(nzRows.length),hAcc=new Float64Array(nzRows.length);
   let clsE=0,clsH=0,aepE=0;
   for(let j=0;j<n;j++){
-    const v=V[j]*scale;
+    const v=Vh[j];
     aepE+=interpCurve(curve,v)*dtH;
     const tv=T[j];if(tv<tmin||tv>tmax)continue;
     const mo=month[j],mi=minute[j];
@@ -1677,7 +1762,7 @@ $('fillFromCsv').addEventListener('click',async()=>{
 let wts=[],nextId=1;
 function addWt(pre={}){
   wts.push({id:nextId++,name:pre.name||('WEA '+(wts.length+1)),
-    ref:pre.ref??'',scale:pre.scale??'1.00',sectors:pre.sectors||'',curve:pre.curve||''});
+    ref:pre.ref??'',scale:pre.scale??'1.00',hub:pre.hub??'',sectors:pre.sectors||'',curve:pre.curve||''});
   renderWts();saveState();
 }
 function renderWts(){
@@ -1690,6 +1775,7 @@ function renderWts(){
     b.querySelector('.wt-name').value=w.name;
     b.querySelector('.wt-ref').value=w.ref;
     b.querySelector('.wt-scale').value=w.scale;
+    b.querySelector('.wt-hub').value=w.hub||'';
     b.querySelector('.wt-sectors').value=w.sectors;
     b.querySelector('.wt-curve').value=w.curve;
     b.querySelector('.removeWt').addEventListener('click',()=>{wts=wts.filter(x=>x.id!==w.id);renderWts();saveState();});
@@ -1699,6 +1785,7 @@ function renderWts(){
     list.appendChild(b);
   });
   $('noWt').style.display=wts.length?'none':'block';
+  list.querySelectorAll('.wt-scale').forEach(el=>{el.disabled=$('tsMean').checked;});
   applyI18n(); // translate the freshly cloned turbine blocks
 }
 function captureWts(){
@@ -1707,6 +1794,7 @@ function captureWts(){
     w.name=b.querySelector('.wt-name').value;
     w.ref=b.querySelector('.wt-ref').value;
     w.scale=b.querySelector('.wt-scale').value;
+    w.hub=b.querySelector('.wt-hub').value;
     w.sectors=b.querySelector('.wt-sectors').value;
     w.curve=b.querySelector('.wt-curve').value;
   });
@@ -1788,14 +1876,21 @@ $('calcBtn').addEventListener('click',async()=>{
           saving:clsLoss-nzLoss,savingPP:(clsLoss-nzLoss)/fullAep*100};
       }
       if(needTS){
-        const scale=num(w.scale)||1;
-        const ts=timeseriesLosses(nzRows,classicWin,tmin,tmax,clsThr,curve,scale);
-        const rows=nzRows.map((r,i)=>({...r,hours:ts.nzHours[i],loss:ts.nzLossMwh[i]}));
-        const nzLoss=ts.nzLossMwh.reduce((a,b)=>a+b,0);
-        T.methods.timeseries={rows,nzLoss,nzPct:nzLoss/fullAep*100,
-          classicHours:ts.classicHours,classicLoss:ts.classicLossMwh,classicPct:ts.classicLossMwh/fullAep*100,
-          saving:ts.classicLossMwh-nzLoss,savingPP:(ts.classicLossMwh-nzLoss)/fullAep*100,
-          tsAep:ts.tsAepMwh};
+        if(!METEO)throw t('m.tsNoMeteo');if(!METEO.V)throw t('m.tsNoWind');
+        const o={shear:$('tsShear').checked,mean:$('tsMean').checked,scale:num(w.scale)||1,hub:num(w.hub),
+          target:sectors.reduce((a,r)=>a+r.ff*r.vWake,0)};
+        if(o.shear&&!(o.hub>0))throw t('m.tsHub',{name});
+        const hw=hubWind(o);
+        const ts=timeseriesLosses(nzRows,classicWin,tmin,tmax,clsThr,curve,hw.V);
+        hw.V=null;
+        const norm=$('tsNorm').checked,base=norm?(T.ref!==null?T.ref:fullAep):fullAep;
+        const f=norm&&ts.tsAepMwh>0?base/ts.tsAepMwh:1;
+        const rows=nzRows.map((r,i)=>({...r,hours:ts.nzHours[i],loss:ts.nzLossMwh[i]*f}));
+        const nzLoss=rows.reduce((a,r)=>a+r.loss,0),clsLoss=ts.classicLossMwh*f;
+        T.methods.timeseries={rows,nzLoss,nzPct:nzLoss/base*100,
+          classicHours:ts.classicHours,classicLoss:clsLoss,classicPct:clsLoss/base*100,
+          saving:clsLoss-nzLoss,savingPP:(clsLoss-nzLoss)/base*100,
+          tsAep:ts.tsAepMwh,tsInfo:{vhub:hw.mean,alpha:hw.alpha,factor:hw.factor,norm:norm?f:null,base}};
       }
       out.turbines.push(T);
     }
@@ -1846,8 +1941,15 @@ function renderResults(out){
       row(R.rSaving,'saving',0,R.uKwh,false,1000);
       row(R.rSaving,'savingPP',2,R.uPp);
     }
-    if(methods.includes('timeseries')&&T.methods.timeseries.tsAep)
-      h+=`<tr><td>${R.rTsAep}</td>${methods.map(m=>`<td>${m==='timeseries'?fmt(T.methods.timeseries.tsAep*1000,0):'\u2014'}</td>`).join('')}<td style="text-align:left;color:var(--text-3)">${R.uKwh}</td></tr>`;
+    if(methods.includes('timeseries')&&T.methods.timeseries.tsAep){
+      const I=T.methods.timeseries.tsInfo||{};
+      const info=(label,val,unit)=>{h+=`<tr><td>${label}</td>${methods.map(m=>`<td>${m==='timeseries'?val:'\u2014'}</td>`).join('')}<td style="text-align:left;color:var(--text-3)">${unit}</td></tr>`;};
+      info(R.rTsAep,fmt(T.methods.timeseries.tsAep*1000,0),R.uKwh);
+      if(I.vhub!=null)info(R.rTsVhub,fmt(I.vhub,2),R.uMs);
+      if(I.alpha!=null)info(R.rTsAlpha,fmt(I.alpha,3),'');
+      if(I.factor!=null)info(R.rTsScale,fmt(I.factor,3),R.uF);
+      if(I.norm!=null){info(R.rTsNorm,fmt(I.norm,3),R.uF);info(R.rTsBase,fmt(I.base*1000,0),R.uKwh);}
+    }
     h+=`</tbody></table>`;
     sum.innerHTML=h;wrap.appendChild(sum);
 
@@ -1932,6 +2034,11 @@ $('downloadXLSX').addEventListener('click',()=>{
       if(sc==='both'){sumRows.push(rec(T.name,ml,R.rSaving,+(M.saving*1000).toFixed(0),R.uKwh));
         sumRows.push(rec(T.name,ml,R.rSaving,+M.savingPP.toFixed(3),R.uPp));}
       if(M.tsAep)sumRows.push(rec(T.name,ml,R.rTsAep,+(M.tsAep*1000).toFixed(0),R.uKwh));
+      const I=M.tsInfo;
+      if(I){if(I.vhub!=null)sumRows.push(rec(T.name,ml,R.rTsVhub,+I.vhub.toFixed(3),R.uMs));
+        if(I.alpha!=null)sumRows.push(rec(T.name,ml,R.rTsAlpha,+I.alpha.toFixed(4),''));
+        sumRows.push(rec(T.name,ml,R.rTsScale,+I.factor.toFixed(4),R.uF));
+        if(I.norm!=null){sumRows.push(rec(T.name,ml,R.rTsNorm,+I.norm.toFixed(4),R.uF));sumRows.push(rec(T.name,ml,R.rTsBase,+(I.base*1000).toFixed(0),R.uKwh));}}
     }
   }
   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(sumRows),R.xSheetSummary);
@@ -2414,27 +2521,27 @@ $('era5Btn').addEventListener('click',async()=>{
   let note='';if(y1>=now){y1=now-1;note=' '+t('m.era5Clamp',{y:y1});}
   y0=Math.max(1940,y0);
   const tz=$('tz').value,shift=tz==='UTC+1'?60:0;
-  const mo=[],dy=[],yr=[],mi=[],T=[],V=[],yrs=new Set();
+  const mo=[],dy=[],yr=[],mi=[],T=[],V=[],V2=[],yrs=new Set();
   const btn=$('era5Btn');btn.disabled=true;
   try{
     for(let y=y0;y<=y1;y+=5){
       const b=Math.min(y+4,y1);
       setStatus(st,'info',t('m.era5Loading',{a:y,b}));
       const url='https://archive-api.open-meteo.com/v1/archive?latitude='+SITE.lat.toFixed(4)+'&longitude='+SITE.lon.toFixed(4)+
-        '&start_date='+y+'-01-01&end_date='+b+'-12-31&hourly=temperature_2m,wind_speed_100m&models=era5&wind_speed_unit=ms&timezone='+omTz(tz);
+        '&start_date='+y+'-01-01&end_date='+b+'-12-31&hourly=temperature_2m,wind_speed_100m,wind_speed_10m&models=era5&wind_speed_unit=ms&timezone='+omTz(tz);
       const j=await getJSON(url),h=j.hourly||{};
-      const tt=h.time||[],ta=h.temperature_2m||[],va=h.wind_speed_100m||[];
+      const tt=h.time||[],ta=h.temperature_2m||[],va=h.wind_speed_100m||[],vb=h.wind_speed_10m||[];
       for(let i=0;i<tt.length;i++){
-        if(ta[i]==null||va[i]==null)continue;
+        if(ta[i]==null||va[i]==null||vb[i]==null)continue;
         let Y,M,D,MIN;
         if(shift){const d=new Date(Date.parse(tt[i]+':00Z')+shift*60000);Y=d.getUTCFullYear();M=d.getUTCMonth()+1;D=d.getUTCDate();MIN=d.getUTCHours()*60+d.getUTCMinutes();}
         else{Y=+tt[i].slice(0,4);M=+tt[i].slice(5,7);D=+tt[i].slice(8,10);MIN=(+tt[i].slice(11,13))*60+(+tt[i].slice(14,16));}
         if(Y<y0||Y>y1)continue;
-        mo.push(M);dy.push(D);yr.push(Y);mi.push(MIN);T.push(ta[i]);V.push(va[i]);yrs.add(Y);
+        mo.push(M);dy.push(D);yr.push(Y);mi.push(MIN);T.push(ta[i]);V.push(va[i]);V2.push(vb[i]);yrs.add(Y);
       }
     }
     if(!mo.length)throw new Error('no data');
-    METEO={month:Int8Array.from(mo),day:Int8Array.from(dy),year:Int16Array.from(yr),minute:Int16Array.from(mi),T:Float32Array.from(T),V:Float32Array.from(V),
+    METEO={month:Int8Array.from(mo),day:Int8Array.from(dy),year:Int16Array.from(yr),minute:Int16Array.from(mi),T:Float32Array.from(T),V:Float32Array.from(V),V2:Float32Array.from(V2),h1:100,h2:10,
       years:yrs.size,dtH:1,n:mo.length,name:`ERA5 ${SITE.lat.toFixed(3)}, ${SITE.lon.toFixed(3)}`,dateFmt:'iso'};
     setBadge('badge.rows',{k:mo.length,y:yrs.size});
     setStatus(st,'ok',t('m.era5Ok',{k:mo.length.toLocaleString(LANG==='de'?'de-DE':'en-US'),y:yrs.size,lat:SITE.lat.toFixed(4),lon:SITE.lon.toFixed(4)})+note);
@@ -2448,6 +2555,12 @@ $('era5Btn').addEventListener('click',async()=>{
 function siteChanged(){saveState();scheduleGen(400);renderClassicPreview();}
 ['tz','sunSrc','nightDef','nzParts','sunRef','nz0Mode'].forEach(id=>$(id).addEventListener('change',()=>{saveState();scheduleGen(0);}));
 $('nz0Val').addEventListener('input',()=>{saveState();scheduleGen(400);});
+['tsShear','tsMean','tsNorm'].forEach(id=>$(id).addEventListener('change',()=>{syncVisibility();saveState();}));
+document.querySelectorAll('[data-ts]').forEach(b=>b.addEventListener('click',()=>{
+  const[a,m,n]=b.dataset.ts.split(',').map(x=>x==='1');
+  $('tsShear').checked=a;$('tsMean').checked=m;$('tsNorm').checked=n;syncVisibility();saveState();
+}));
+['csvH1','csvH2'].forEach(id=>$(id).addEventListener('input',saveState));
 ['tz','sunSrc'].forEach(id=>$(id).addEventListener('change',renderClassicPreview));
 ['clsFrom','clsTo','clsBefore','clsAfter','clsFixFrom','clsFixTo','cfgClassic','classicThr'].forEach(id=>$(id).addEventListener('input',()=>{saveState();renderClassicPreview();}));
 ['clsBeforeDir','clsAfterDir'].forEach(id=>$(id).addEventListener('change',()=>{saveState();renderClassicPreview();}));
@@ -2477,6 +2590,8 @@ function syncVisibility(){
   $('nzAuto').style.display=auto?'':'none';$('nzManual').style.display=auto?'none':'';
   const era=document.querySelector('input[name=meteoSrc]:checked').value==='era5';
   $('era5Pane').style.display=era?'':'none';$('csvPane').style.display=era?'none':'';
+  $('tsCard').style.display=method==='weibull'?'none':'';
+  document.querySelectorAll('.wt-scale').forEach(el=>{el.disabled=$('tsMean').checked;});
   const sc=scheme(),cw=clsWinMode();
   $('nzCard').style.display=sc==='classic'?'none':'';
   $('thrCard').style.display=sc==='classic'?'none':'';
@@ -2503,6 +2618,7 @@ $('loadExample').addEventListener('click',()=>{
   addWt({name:'BN16',sectors:EX_SEC_BN16,curve:EX_PC_BN16});
   // the validated example uses the original project windows -> manual NZ mode
   setRadio('nzMode','manual');setRadio('scheme','both');setRadio('clsWin','month');
+  $('tsShear').checked=false;$('tsMean').checked=false;$('tsNorm').checked=false;
   $('clsFrom').value='01.04';$('clsTo').value='31.10';$('classicThr').value=6.5;
   $('cfgMonths').value=CFG_MONTHS_DEFAULT;$('cfgNz').value=CFG_NZ_DEFAULT;$('cfgClassic').value=CFG_CLASSIC_DEFAULT;
   $('nz0Factor').value=0.15;
@@ -2515,6 +2631,7 @@ $('resetAll').addEventListener('click',()=>{
   wts=[];nextId=1;$('wtList').innerHTML='';addWt({name:'WEA 1'});
   for(const k in OPT_DEFAULTS)$(k).value=OPT_DEFAULTS[k];
   setRadio('nzMode','auto');setRadio('meteoSrc','csv');setRadio('scheme','both');setRadio('clsWin','sun');
+  $('tsShear').checked=false;$('tsMean').checked=false;$('tsNorm').checked=false;$('csvH1').value=100;$('csvH2').value=10;
   $('cfgMonths').value=CFG_MONTHS_DEFAULT;
   $('cfgNz').value=CFG_NZ_DEFAULT;$('cfgClassic').value=CFG_CLASSIC_DEFAULT;
   THR_STORE=parseStoreFromThrText(CFG_THR_DEFAULT);HRS_STORE={};
@@ -2555,6 +2672,7 @@ function saveState(){
     site:SITE,zone:$('zone').value,
     nzMode:document.querySelector('input[name=nzMode]:checked').value,
     scheme:scheme(),clsWin:clsWinMode(),
+    ts:{shear:$('tsShear').checked,mean:$('tsMean').checked,norm:$('tsNorm').checked,h1:$('csvH1').value,h2:$('csvH2').value},
     meteoSrc:document.querySelector('input[name=meteoSrc]:checked').value,
     opts:Object.fromEntries(Object.keys(OPT_DEFAULTS).map(k=>[k,$(k).value])),
     thrStore:THR_STORE,hrsStore:HRS_STORE,
@@ -2592,6 +2710,8 @@ function loadState(){
       if(st.nzMode)setRadio('nzMode',st.nzMode);
       if(st.scheme)setRadio('scheme',st.scheme);
       if(st.clsWin)setRadio('clsWin',st.clsWin);
+      if(st.ts){$('tsShear').checked=!!st.ts.shear;$('tsMean').checked=!!st.ts.mean;$('tsNorm').checked=!!st.ts.norm;
+        if(st.ts.h1)$('csvH1').value=st.ts.h1;if(st.ts.h2)$('csvH2').value=st.ts.h2;}
       if(st.meteoSrc)setRadio('meteoSrc',st.meteoSrc);
       if(st.site&&isFinite(st.site.lat)&&isFinite(st.site.lon))SITE={lat:+st.site.lat,lon:+st.site.lon};
       if(st.opts)for(const k in OPT_DEFAULTS)if(st.opts[k]!==undefined)$(k).value=st.opts[k];
